@@ -1,0 +1,104 @@
+# Descarga RADIAN para la DIAN (extensión no oficial)
+
+Extensión para Chrome, Edge y Brave que descarga en serie los ZIP (PDF + XML) de los **documentos recibidos** en el catálogo de facturación electrónica de la DIAN, a partir de una lista de CUFE/CUDE.
+
+> **Proyecto independiente.** No está afiliado, avalado ni patrocinado por la DIAN ni por Cloudflare. Funciona solo con **tu propia sesión** y tus propios documentos. Úsala respetando los términos de uso de la DIAN.
+
+## Qué hace
+
+Para cada CUFE de tu lista: lo escribe en "Código único", pulsa Buscar, espera la verificación de Cloudflare y pulsa el botón de descarga de la fila. Deja 3 segundos entre una descarga y otra.
+
+Lo que te ahorra: copiar y pegar cada código, buscar el ícono de descarga y repetirlo decenas de veces.
+
+## Cloudflare: cómo se maneja
+
+La DIAN protege cada descarga con una verificación de Cloudflare. En un navegador normal casi siempre pasa sola. Si Cloudflare pide marcar la casilla, la extensión **se detiene y te avisa** (panel amarillo, título de la pestaña parpadeando, campanita suave y notificación). Tú la marcas y la extensión sigue.
+
+**La extensión nunca marca la casilla ni intenta saltarse la verificación.** Tampoco funciona con navegadores controlados por programas (Selenium, Playwright…): Cloudflare los bloquea.
+
+## Requisitos
+
+- Chrome, Edge o Brave en Windows, macOS o Linux.
+- Una cuenta de la DIAN con acceso a **Documentos recibidos** (persona natural o empresa).
+- Tu lista de CUFE, por ejemplo la columna **CUFE/CUDE** del Excel que exporta la propia DIAN en Histórico → Documentos recibidos.
+
+## Instalación (sin tienda)
+
+Chrome no deja instalar extensiones de fuera de su tienda sin que la persona dé los últimos clics. El instalador deja todo listo para que sean solo tres.
+
+**Con el instalador (Windows, recomendado)**
+
+1. En GitHub, botón verde **Code → Download ZIP**. Descomprime el ZIP completo.
+2. Haz doble clic en **`Instalar.bat`**. No pide permisos de administrador.
+3. Copia la extensión a `%LOCALAPPDATA%\DescargaRadian\extension`, la registra en **Configuración → Aplicaciones**, deja esa ruta en el portapapeles y abre la página de extensiones de Chrome (o Brave o Edge).
+4. En esa página: activa **Modo de desarrollador** (arriba a la derecha), pulsa **Cargar descomprimida** (o **Cargar extensión sin empaquetar**), pega la ruta con **Ctrl+V** y pulsa **Seleccionar carpeta**.
+5. Listo: aparece "Descarga RADIAN DIAN". Si quieres, fíjala con el ícono del rompecabezas.
+
+Puedes borrar el ZIP y la carpeta descomprimida: la extensión vive en la carpeta que creó el instalador.
+
+**A mano (macOS, Linux o sin instalador)**
+
+1. Descomprime el ZIP en una carpeta que no vayas a borrar ni mover.
+2. Abre `chrome://extensions` (en Edge, `edge://extensions`) y activa **Modo de desarrollador**.
+3. **Cargar extensión sin empaquetar** y elige la carpeta **`extension-chrome`**.
+
+Chrome puede mostrar un aviso de "extensiones en modo de desarrollador" al abrir; es normal con este tipo de instalación.
+
+## Uso
+
+1. Entra a la DIAN: `catalogo-vpfe.dian.gov.co` → tu tipo de cuenta → inicia sesión con el enlace que te llega al correo.
+2. Ve a Histórico → **Documentos recibidos**.
+3. Abajo a la izquierda aparece el panel **Descarga RADIAN**.
+4. Pega la lista de CUFE (una por línea; sirve la columna completa del Excel, con título incluido) y pulsa **Cargar lista**.
+5. Pulsa **▶ Descargar todos**. Con **⏸ Pausar** se detiene al terminar el documento en curso.
+6. La primera vez, Chrome puede preguntar si el sitio puede **descargar varios archivos**: responde Permitir.
+7. Los ZIP quedan en tu carpeta de Descargas con el nombre `CUFE.zip`, igual que al bajarlos a mano.
+
+Otros botones: **Solo este** (un documento), **Anterior**, **Saltar**, **Nueva lista** y, en **Resumen**, copiar los CUFE sin descargar, reintentar los que no bajaron y olvidar el historial.
+
+### Qué pasa si algo no sale
+
+| Situación | Qué hace la extensión | Qué hacer |
+|---|---|---|
+| Cloudflare pide la casilla | Se detiene y te avisa | Márcala; sigue sola |
+| Un CUFE no aparece en tus recibidos | Lo marca "no aparece" y sigue | Revísalo en el Resumen |
+| 3 CUFE seguidos no aparecen | Pausa y los deja pendientes | Suele ser sesión cerrada: entra de nuevo y pulsa Descargar todos |
+| La página se recarga en plena descarga | Marca ese documento como "revisar" | Comprueba si bajó y reintenta |
+| Cierras Chrome a la mitad | Recuerda el avance | Vuelve a abrir la página y pulsa Descargar todos |
+
+## Actualizar
+
+Esta instalación **no se actualiza sola**, pero te avisa:
+
+- Una vez al día, al abrir la página de Documentos recibidos, la extensión pregunta a GitHub cuál es la última versión publicada. Si hay una nueva, aparece un aviso azul en el panel y una notificación de Windows. Se puede apagar en **Resumen → Avisarme si hay una versión nueva**.
+- Para instalarla, ejecuta **`Actualizar.bat`** (está en `%LOCALAPPDATA%\DescargaRadian`). Muestra la versión nueva, te pide confirmar, la descarga de este repositorio, comprueba que sea esta extensión y reemplaza los archivos. La versión anterior queda en `extension.anterior`.
+- Después abre la DIAN y pulsa **Aplicar ahora** en el panel (recarga la extensión). Si prefieres hacerlo a mano: flecha circular en la tarjeta de la extensión, y F5 en la página de la DIAN.
+- Sin internet: `Actualizar.ps1 -ZipLocal C:\ruta\archivo.zip` actualiza desde un ZIP ya descargado.
+
+Si instalaste a mano, descarga el ZIP nuevo, reemplaza el contenido de tu carpeta y recarga la extensión.
+
+## Desinstalar
+
+- **Configuración → Aplicaciones → "Descarga RADIAN DIAN (extensión)" → Desinstalar**, o ejecuta **`Desinstalar.bat`**. Borra la carpeta y la entrada de Aplicaciones, y abre la página de extensiones.
+- Último paso, en el navegador: en la tarjeta de la extensión pulsa **Quitar**. Chrome no permite que otro programa lo haga por ti. Tu lista de CUFE guardada se va con la extensión.
+- Tus ZIP descargados no se tocan.
+
+## Privacidad
+
+Todo ocurre en tu navegador. Los CUFE y el avance se guardan solo en tu equipo y no se envían a ningún servidor. La única conexión externa es la consulta diaria de versiones a GitHub (sin ningún dato tuyo; se puede apagar). Detalle en [PRIVACIDAD.md](PRIVACIDAD.md).
+
+## Permisos que pide
+
+- **Acceso a `catalogo-vpfe.dian.gov.co/Document/Received*`**: es la única página donde actúa.
+- **storage**: guardar tu lista y el avance.
+- **notifications**: el aviso cuando Cloudflare pide verificar y cuando hay una versión nueva.
+
+## Limitaciones
+
+- Si la DIAN cambia el diseño de la página, puede dejar de funcionar hasta que se actualice `content.js`.
+- Marca un documento como descargado cuando Chrome recibe la orden de descarga; no comprueba que el ZIP haya llegado completo.
+- Solo baja lo que tu cuenta ya puede descargar a mano.
+
+## Licencia
+
+Pendiente de definir por el autor antes de publicar.

@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Descarga RADIAN DIAN",
+  "version": "1.2.0",
+  "description": "Descarga en serie los ZIP de documentos recibidos en la DIAN a partir de una lista de CUFE, y avisa cuando Cloudflare pide verificar.",
+  "permissions": ["storage", "notifications"],
+  "icons": { "128": "icono128.png" },
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://catalogo-vpfe.dian.gov.co/Document/Received*"],
+      "js": ["content.js"],
+      "css": ["panel.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

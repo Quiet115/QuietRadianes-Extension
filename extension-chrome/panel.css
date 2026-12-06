@@ -1,0 +1,48 @@
+#radian-panel {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 2147483000;
+  width: 340px;
+  max-height: 80vh;
+  overflow: auto;
+  background: #fff;
+  color: #1d2733;
+  border: 2px solid #1fb88a;
+  border-radius: 10px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .25);
+  font: 15px/1.4 system-ui, "Segoe UI", sans-serif;
+  padding: 12px 14px;
+}
+#radian-panel h2 { font-size: 16px; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: center; }
+#radian-panel textarea { width: 100%; height: 90px; box-sizing: border-box; font: 12px/1.3 Consolas, monospace; }
+#radian-panel button {
+  font: inherit; cursor: pointer; border-radius: 6px; border: 1px solid #8a96a3;
+  background: #f3f5f7; color: #1d2733; padding: 5px 10px; margin: 4px 4px 0 0;
+}
+#radian-panel button.principal {
+  display: block; width: 100%; margin: 8px 0 4px; padding: 10px;
+  background: #1fb88a; border-color: #138a66; color: #fff; font-weight: 700; font-size: 16px;
+}
+#radian-panel button:disabled { opacity: .55; cursor: default; }
+#radian-panel button:focus-visible, #radian-panel textarea:focus-visible { outline: 3px solid #0b63c5; outline-offset: 2px; }
+#radian-panel .barra { height: 8px; background: #e3e8ec; border-radius: 4px; overflow: hidden; margin: 6px 0; }
+#radian-panel .barra > div { height: 100%; background: #1fb88a; width: 0; transition: width .2s; }
+#radian-panel .actual { font: 12px Consolas, monospace; word-break: break-all; color: #45525f; }
+#radian-panel .estado { margin-top: 6px; min-height: 1.4em; }
+#radian-panel .estado.error { color: #b3261e; font-weight: 600; }
+#radian-panel .estado.ok { color: #0f7a55; font-weight: 600; }
+#radian-panel details { margin-top: 8px; }
+#radian-panel.mini { width: auto; }
+#radian-panel.mini .cuerpo { display: none; }
+#radian-panel .estado.alerta { color: #6b4e00; font-weight: 700; }
+#radian-panel.alerta { background: #fff6cc; border-color: #e0a800; animation: radian-latido 1.6s ease-in-out infinite; }
+@keyframes radian-latido {
+  0%, 100% { box-shadow: 0 6px 24px rgba(0, 0, 0, .25), 0 0 0 0 rgba(224, 168, 0, .55); }
+  50% { box-shadow: 0 6px 24px rgba(0, 0, 0, .25), 0 0 0 10px rgba(224, 168, 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) { #radian-panel.alerta { animation: none; } }
+#radian-panel .aviso-act { background: #e8f1fd; border: 1px solid #0b63c5; border-radius: 6px; padding: 8px 10px; margin: 0 0 8px; font-size: 14px; }
+#radian-panel .aviso-act[hidden] { display: none; }
+#radian-panel .aviso-act a { color: #0b4f9e; }
+#radian-panel .opcion { display: block; margin-top: 8px; font-size: 14px; }
