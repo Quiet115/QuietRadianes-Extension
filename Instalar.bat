@@ -1,4 +1,4 @@
 @echo off
-REM Gracias por desconfiar, como puedes ver este .bat es seguro, pero no todo lo que descargues de internet lo será,
-REM has hecho muy bien revisando este archivo, nunca confíes en nadie en internet, ni siquiera en mí, siempre verifica.
+REM Gracias por desconfiar y abrir este archivo. Es seguro: solo ejecuta Instalar.ps1, que también puedes leer.
+REM Cada uno de los tres .bat de este proyecto trae un mensaje distinto, y este es el primero.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Instalar.ps1" %*
