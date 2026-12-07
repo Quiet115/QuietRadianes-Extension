@@ -211,7 +211,7 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]
   $primera = $true
   try {
     while ((Get-Date) -lt $fin) {
-      # Entrar en la ventana del instalador quita la guía.
+      # Enter en la ventana del instalador quita la guía.
       try { if ([Console]::KeyAvailable -and [Console]::ReadKey($true).Key -eq 'Enter') { return 'saltada' } } catch { }
 
       if ((Get-Date) -ge $revisar) {

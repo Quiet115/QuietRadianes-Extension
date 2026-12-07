@@ -65,6 +65,12 @@ try {
       # Navegador elegido al instalar (se lee antes de borrar la entrada)
       $guardado = Get-ItemProperty $reg -ErrorAction SilentlyContinue
       if (Test-Path $reg) { Remove-Item $reg -Recurse -Force }
+      # Iconos de la aplicación, solo si apuntan a esta instalación
+      $shell = New-Object -ComObject WScript.Shell
+      foreach ($donde in [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) {
+        $acceso = Join-Path $donde 'Descarga RADIAN.lnk'
+        if ((Test-Path $acceso) -and $shell.CreateShortcut($acceso).TargetPath -eq (Join-Path $Destino 'Descarga RADIAN.exe')) { Remove-Item $acceso -Force }
+      }
       if ($hayCarpeta) {
         # Este script puede estar dentro de la carpeta: se borra en segundo plano cuando termine.
         $orden = "timeout /t 3 /nobreak >nul & rmdir /s /q `"$Destino`""
@@ -98,5 +104,5 @@ try {
   Write-Host "No se pudo desinstalar: $($_.Exception.Message)" -ForegroundColor Red
   $fallo = $true
 }
-if (-not $SinPausa) { Write-Host ''; Read-Host 'Pulsa Entrar para cerrar' | Out-Null }
+if (-not $SinPausa) { Write-Host ''; Read-Host 'Pulsa Enter para cerrar' | Out-Null }
 if ($fallo) { exit 1 }

@@ -5,6 +5,7 @@
 param(
   [string]$Navegador,   # chrome, edge, brave, opera u operagx; si no se indica, se pregunta
   [string]$Destino = (Join-Path $env:LOCALAPPDATA 'DescargaRadian'),
+  [string]$App,         # lo pasa la aplicación (.exe): se instala ella y la carpeta queda ordenada
   [switch]$SinNavegador,
   [switch]$SinPausa
 )
@@ -13,6 +14,11 @@ $Clave = 'DescargaRadianDIAN'
 $Raiz = Split-Path $PSScriptRoot -Parent   # la carpeta donde están los .bat
 $Origen = Join-Path $PSScriptRoot 'extension-chrome'
 $Carpeta = Join-Path $Destino 'extension'
+$Interno = Join-Path $Destino 'interno'
+$NombreApp = 'Descarga RADIAN.exe'
+$conApp = [bool]$App -or (Test-Path (Join-Path $Destino $NombreApp))
+# Repetir la guía desde la carpeta instalada: la extensión ya está en su sitio.
+if (-not (Test-Path (Join-Path $Origen 'manifest.json')) -and $PSScriptRoot -eq $Interno) { $Origen = $Carpeta }
 
 # Navegadores compatibles que estén instalados en este equipo.
 function Get-Navegadores {
@@ -47,7 +53,7 @@ function Get-Navegadores {
   }
 }
 
-# Muestra la lista y devuelve el elegido. Entrar elige el navegador predeterminado.
+# Muestra la lista y devuelve el elegido. Enter elige el navegador predeterminado.
 function Select-Navegador([object[]]$lista, [string]$pedido, [bool]$preguntar) {
   if ($pedido) {
     $n = $lista | Where-Object { $_.Id -eq $pedido } | Select-Object -First 1
@@ -68,7 +74,7 @@ function Select-Navegador([object[]]$lista, [string]$pedido, [bool]$preguntar) {
   Write-Host '  Firefox todavía no es compatible.' -ForegroundColor DarkGray
   if (-not $preguntar) { return $lista[$defecto] }
   while ($true) {
-    $r = (Read-Host "Escribe el número y pulsa Entrar (solo Entrar = $($lista[$defecto].Nombre))").Trim()
+    $r = (Read-Host "Escribe el número y pulsa Enter (solo Enter = $($lista[$defecto].Nombre))").Trim()
     if (-not $r) { return $lista[$defecto] }
     if ($r -match '^\d$' -and [int]$r -ge 1 -and [int]$r -le $lista.Count) { return $lista[[int]$r - 1] }
     Write-Host "Escribe un número del 1 al $($lista.Count)."
@@ -116,7 +122,40 @@ function Open-PaginaExtensiones($nav, [string[]]$Extra = @()) {
 
 # Anota lo que pasó en instalacion.log (queda en este equipo; no se envía a ningún sitio).
 function Add-Registro([string]$texto) {
-  try { Add-Content (Join-Path $Destino 'instalacion.log') "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $texto" -Encoding UTF8 } catch { }
+  try { Add-Content $script:Bitacora "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $texto" -Encoding UTF8 } catch { }
+}
+$Bitacora = Join-Path $(if ($conApp) { $Interno } else { $Destino }) 'instalacion.log'
+
+# Con la aplicación, a la vista quedan solo ella y la carpeta 'extension'; lo demás va en 'interno'.
+function Set-CarpetaOrdenada {
+  New-Item -ItemType Directory $Interno -Force | Out-Null
+  (Get-Item $Interno -Force).Attributes = 'Directory, Hidden'
+  if ($PSScriptRoot -ne $Interno) {
+    foreach ($f in 'Instalar.ps1', 'Actualizar.ps1', 'Desinstalar.ps1', 'Guia.ps1') {
+      Copy-Item (Join-Path $PSScriptRoot $f) (Join-Path $Interno $f) -Force
+    }
+  }
+  $exe = Join-Path $Destino $NombreApp
+  if ($App -and $App -ne $exe) {
+    # Si es la que está abierta ahora, ya es la misma: no hace falta copiarla.
+    try { Copy-Item $App $exe -Force; Unblock-File $exe } catch { if (-not (Test-Path $exe)) { throw } }
+  }
+  # Restos de instalaciones anteriores con .bat
+  foreach ($f in 'Desinstalar.bat', 'Actualizar.bat', 'Desinstalar.ps1', 'Actualizar.ps1') {
+    $viejo = Join-Path $Destino $f
+    if (Test-Path $viejo) { Remove-Item $viejo -Force }
+  }
+  foreach ($f in 'instalacion.log', 'extension.anterior') {
+    $viejo = Join-Path $Destino $f
+    if ((Test-Path $viejo) -and -not (Test-Path (Join-Path $Interno $f))) { Move-Item $viejo $Interno -Force }
+  }
+  $shell = New-Object -ComObject WScript.Shell
+  foreach ($donde in [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) {
+    $acceso = $shell.CreateShortcut((Join-Path $donde 'Descarga RADIAN.lnk'))
+    $acceso.TargetPath = $exe
+    $acceso.Description = 'Instalar, actualizar o quitar Descarga RADIAN DIAN'
+    $acceso.Save()
+  }
 }
 
 try {
@@ -136,16 +175,21 @@ try {
 
   # 1. Copiar archivos (si ya había una instalación, se reemplaza)
   $yaEstaba = Test-Path (Join-Path $Carpeta 'manifest.json')
-  if (Test-Path $Carpeta) { Remove-Item $Carpeta -Recurse -Force }
-  New-Item -ItemType Directory -Path $Carpeta -Force | Out-Null
-  Copy-Item (Join-Path $Origen '*') $Carpeta -Recurse -Force
-  # En la carpeta instalada solo se ven los .bat: los guiones quedan ocultos para que no se abran por error.
-  foreach ($f in 'Desinstalar.ps1', 'Actualizar.ps1') {
-    $copia = Join-Path $Destino $f
-    Copy-Item (Join-Path $PSScriptRoot $f) $copia -Force
-    (Get-Item $copia -Force).Attributes = 'Hidden'
+  if ($Origen -ne $Carpeta) {
+    if (Test-Path $Carpeta) { Remove-Item $Carpeta -Recurse -Force }
+    New-Item -ItemType Directory -Path $Carpeta -Force | Out-Null
+    Copy-Item (Join-Path $Origen '*') $Carpeta -Recurse -Force
   }
-  foreach ($f in 'Desinstalar.bat', 'Actualizar.bat') { Copy-Item (Join-Path $Raiz $f) $Destino -Force }
+  if ($conApp) { Set-CarpetaOrdenada }
+  else {
+    # En la carpeta instalada solo se ven los .bat: los guiones quedan ocultos para que no se abran por error.
+    foreach ($f in 'Desinstalar.ps1', 'Actualizar.ps1') {
+      $copia = Join-Path $Destino $f
+      Copy-Item (Join-Path $PSScriptRoot $f) $copia -Force
+      (Get-Item $copia -Force).Attributes = 'Hidden'
+    }
+    foreach ($f in 'Desinstalar.bat', 'Actualizar.bat') { Copy-Item (Join-Path $Raiz $f) $Destino -Force }
+  }
   Write-Host "Extensión $version copiada a: $Carpeta"
   Add-Registro "--- instalación $version; Windows $([Environment]::OSVersion.Version); PowerShell $($ExecutionContext.SessionState.LanguageMode); navegador: $($nav.Id)"
 
@@ -155,7 +199,8 @@ try {
   Set-ItemProperty $reg DisplayName 'Descarga RADIAN DIAN (extensión)'
   Set-ItemProperty $reg DisplayVersion $version
   Set-ItemProperty $reg InstallLocation $Destino
-  Set-ItemProperty $reg UninstallString "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $Destino 'Desinstalar.ps1')`""
+  $guiones = if ($conApp) { $Interno } else { $Destino }
+  Set-ItemProperty $reg UninstallString "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $guiones 'Desinstalar.ps1')`""
   Set-ItemProperty $reg NoModify 1 -Type DWord
   Set-ItemProperty $reg NoRepair 1 -Type DWord
   if ($nav) {   # para que el desinstalador abra el mismo navegador
@@ -194,9 +239,13 @@ try {
   Write-Host ''
   Write-Host "La ruta ya está en el portapapeles: $Carpeta"
   Write-Host ''
-  Write-Host 'Para quitarla: Configuración > Aplicaciones > "Descarga RADIAN DIAN", o ejecuta Desinstalar.bat.'
-  Write-Host 'Para actualizar: ejecuta Actualizar.bat (en la misma carpeta de instalación).'
-  Write-Host 'Para usarla en otro navegador: ejecuta Instalar.bat otra vez y elige ese.'
+  if ($conApp) {
+    Write-Host 'Para actualizar, quitarla o usarla en otro navegador: abre "Descarga RADIAN" (icono del escritorio).'
+  } else {
+    Write-Host 'Para quitarla: Configuración > Aplicaciones > "Descarga RADIAN DIAN", o ejecuta Desinstalar.bat.'
+    Write-Host 'Para actualizar: ejecuta Actualizar.bat (en la misma carpeta de instalación).'
+    Write-Host 'Para usarla en otro navegador: ejecuta Instalar.bat otra vez y elige ese.'
+  }
 
   # 4. Guía con flecha mientras la persona hace sus pasos
   if ($nav -and -not $SinPausa) {
@@ -204,12 +253,12 @@ try {
     $guia = Join-Path $PSScriptRoot 'Guia.ps1'
     if (Test-Path $guia) {
       Write-Host ''
-      Write-Host "Sigue la flecha en $($nav.Nombre). Para quitarla, pulsa Entrar en esta ventana." -ForegroundColor Green
+      Write-Host "Sigue la flecha en $($nav.Nombre). Para quitarla, pulsa Enter en esta ventana." -ForegroundColor Green
       try {
-        # Se descartan teclas pendientes: un Entrar atrasado quitaría la guía antes de verla.
+        # Se descartan teclas pendientes: un Enter atrasado quitaría la guía antes de verla.
         try { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } } catch { }
         . $guia
-        $resultado = Show-GuiaExtension $nav $Carpeta -Registro (Join-Path $Destino 'instalacion.log')
+        $resultado = Show-GuiaExtension $nav $Carpeta -Registro $Bitacora
       } catch {
         Add-Registro "la guía falló: $($_.Exception.Message)"
         Write-Host 'No pude mostrar la flecha; sigue los pasos de arriba.' -ForegroundColor Yellow
@@ -229,5 +278,5 @@ try {
   Write-Host "No se pudo instalar: $($_.Exception.Message)" -ForegroundColor Red
   $fallo = $true
 }
-if (-not $SinPausa) { Write-Host ''; Read-Host 'Pulsa Entrar para cerrar' | Out-Null }
+if (-not $SinPausa) { Write-Host ''; Read-Host 'Pulsa Enter para cerrar' | Out-Null }
 if ($fallo) { exit 1 }

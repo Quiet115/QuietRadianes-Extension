@@ -482,7 +482,7 @@
     } else if (info.nueva) {
       avisoActualizacion.append(
         el('div', { textContent: `Hay una versión nueva: ${info.nueva} (tienes la ${info.actual}). ` }),
-        el('div', { textContent: 'Ejecuta Actualizar.bat en la carpeta de la extensión, o mira cómo en ' }, el('a', {
+        el('div', { textContent: 'Abre "Descarga RADIAN" en el escritorio y pulsa Actualizar (o ejecuta Actualizar.bat). Más en ' }, el('a', {
           href: info.url, target: '_blank', rel: 'noopener noreferrer', textContent: 'la página de versiones',
         }), '.')
       );

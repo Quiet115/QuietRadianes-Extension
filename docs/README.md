@@ -26,16 +26,18 @@ La DIAN protege cada descarga con una verificación de Cloudflare. En un navegad
 
 Chrome no deja instalar extensiones de fuera de su tienda sin que la persona dé los últimos clics. El instalador deja todo listo para que sean solo tres.
 
-**Con el instalador (Windows, recomendado)**
+**Con la aplicación (Windows, recomendado)**
 
-1. En GitHub, botón verde **Code → Download ZIP**. Descomprime el ZIP completo.
-2. Haz doble clic en **`Instalar.bat`** (es de lo único que tienes que preocuparte: en la carpeta solo están `Instalar.bat`, `Actualizar.bat`, `Desinstalar.bat` y dos carpetas que no hay que abrir) (no pide permisos de administrador) y **elige tu navegador** en la lista. Entrar elige el predeterminado.
+1. Descarga `DescargaRADIAN.exe` de la [última versión](https://github.com/Quiet115/descarga-radian-dian/releases/latest) y ábrelo. Si Windows muestra *Windows protegió su PC*, pulsa **Más información** y **Ejecutar de todas formas** (sale porque no está firmado).
+2. Pulsa **Instalar** (no pide permisos de administrador) y **elige tu navegador** en la lista. Enter elige el predeterminado.
 3. El instalador copia la extensión a `%LOCALAPPDATA%\DescargaRadian\extension`, la registra en **Configuración → Aplicaciones** y abre la página de extensiones. No toques el teclado esos segundos.
 4. Sigue la **flecha naranja**, que señala cada paso: activar el modo desarrollador (si ya está activado, se lo salta), pulsar **Cargar descomprimida** y pegar la ruta con **Ctrl+V** antes de **Seleccionar carpeta**. Cuando detecta la extensión, avisa de que ya está. El inicio de sesión en la DIAN se hace a mano, como siempre; después, el panel aparece en Documentos recibidos.
 
-La flecha solo mira la ventana del navegador para saber dónde está cada botón: no hace clic ni escribe. Si no reconoce la página, deja un cartel fijo con los pasos. Para quitarla, pulsa Entrar en la ventana del instalador. Lo ocurrido queda anotado en `%LOCALAPPDATA%\DescargaRadian\instalacion.log`, útil si algo falla (no se envía a ningún sitio). Para usar la extensión en otro navegador, ejecuta `Instalar.bat` otra vez.
+La flecha solo mira la ventana del navegador para saber dónde está cada botón: no hace clic ni escribe. Si no reconoce la página, deja un cartel fijo con los pasos. Para quitarla, pulsa Enter en la ventana del instalador. Lo ocurrido queda anotado en `instalacion.log` dentro de `%LOCALAPPDATA%\DescargaRadian\interno`, útil si algo falla (no se envía a ningún sitio). Para usar la extensión en otro navegador, abre **Descarga RADIAN** y elige **Instalar en otro navegador**.
 
-Puedes borrar el ZIP y la carpeta descomprimida: la extensión vive en la carpeta que creó el instalador.
+Puedes borrar la descarga: queda instalada en su carpeta, con el icono **Descarga RADIAN** en el escritorio para actualizar, reparar o desinstalar.
+
+Si el antivirus no deja usar el `.exe`: botón verde **Code → Download ZIP**, descomprime todo y abre `Instalar.bat`. En ese caso se actualiza con `Actualizar.bat` y se quita con `Desinstalar.bat`.
 
 **A mano (macOS, Linux o sin instalador)**
 
@@ -72,7 +74,7 @@ Otros botones: **Solo este** (un documento), **Anterior**, **Saltar**, **Nueva l
 Esta instalación **no se actualiza sola**, pero te avisa:
 
 - Una vez al día, al abrir la página de Documentos recibidos, la extensión pregunta a GitHub cuál es la última versión publicada. Si hay una nueva, aparece un aviso azul en el panel y una notificación de Windows. Se puede apagar en **Resumen → Avisarme si hay una versión nueva**.
-- Para instalarla, ejecuta **`Actualizar.bat`** (está en `%LOCALAPPDATA%\DescargaRadian`). Te pide confirmar, descarga la versión de este repositorio, comprueba que sea esta extensión, reemplaza los archivos. La versión anterior queda en `extension.anterior`.
+- Para instalarla, abre **Descarga RADIAN** y pulsa **Actualizar** (con la instalación por ZIP: `Actualizar.bat`). Te pide confirmar, descarga la versión de este repositorio, comprueba que sea esta extensión y reemplaza los archivos. La versión anterior queda en `extension.anterior`.
 - La extensión **se recarga sola** al abrir Documentos recibidos (o al reiniciar el navegador). Si no lo hace, usa el botón **Aplicar ahora** del panel.
 - En un equipo donde **todavía no está instalada**, `Actualizar.bat` la descarga y la instala. Basta pasar `Actualizar.bat` junto con la carpeta `archivos-internos`.
 - Sin internet: `archivos-internos\Actualizar.ps1 -ZipLocal C:\ruta\archivo.zip` usa un ZIP ya descargado.
@@ -81,7 +83,7 @@ Si instalaste a mano, descarga el ZIP nuevo, reemplaza el contenido de tu carpet
 
 ## Desinstalar
 
-- **Configuración → Aplicaciones → "Descarga RADIAN DIAN (extensión)" → Desinstalar**, o ejecuta **`Desinstalar.bat`**. Borra la carpeta y la entrada de Aplicaciones, y abre la página de extensiones.
+- **Configuración → Aplicaciones → "Descarga RADIAN DIAN (extensión)" → Desinstalar**, o abre **Descarga RADIAN** y pulsa **Desinstalar** (con la instalación por ZIP: `Desinstalar.bat`). Borra la carpeta y la entrada de Aplicaciones, y abre la página de extensiones.
 - Último paso, en el navegador: en la tarjeta de la extensión pulsa **Quitar**. Chrome no permite que otro programa lo haga por ti. Tu lista de CUFE guardada se va con la extensión.
 - Tus ZIP descargados no se tocan.
 

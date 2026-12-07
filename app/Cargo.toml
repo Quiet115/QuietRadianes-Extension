@@ -1,0 +1,13 @@
+[package]
+name = "descarga-radian"
+version = "1.4.0"
+edition = "2021"
+
+# Sin dependencias: solo la biblioteca estandar y la API de Windows.
+[dependencies]
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true
+panic = "abort"

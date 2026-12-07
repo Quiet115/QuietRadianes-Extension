@@ -13,6 +13,8 @@ $ErrorActionPreference = 'Stop'
 $Repo = 'Quiet115/descarga-radian-dian'
 $NombreExtension = 'Descarga RADIAN DIAN'
 $Carpeta = Join-Path $Destino 'extension'
+$Interno = Join-Path $Destino 'interno'
+$conApp = Test-Path (Join-Path $Destino 'Descarga RADIAN.exe')   # carpeta ordenada por la aplicación
 $trabajo = Join-Path ([IO.Path]::GetTempPath()) ('radian-' + [Guid]::NewGuid().ToString('N'))
 
 function Confirmar($pregunta) {
@@ -89,7 +91,7 @@ try {
   }
 
   # Reemplazar, con copia de seguridad de la versión anterior
-  $respaldo = Join-Path $Destino 'extension.anterior'
+  $respaldo = Join-Path $(if ($conApp) { $Interno } else { $Destino }) 'extension.anterior'
   if (Test-Path $respaldo) { Remove-Item $respaldo -Recurse -Force }
   Move-Item $Carpeta $respaldo
   try {
@@ -102,6 +104,12 @@ try {
   }
   # Guiones (junto a la extensión dentro del ZIP) y .bat (en la raíz del ZIP). El propio Actualizar.ps1 va al final.
   $guiones = $man.Directory.Parent.FullName
+  if ($conApp) {
+    foreach ($f in 'Instalar.ps1', 'Desinstalar.ps1', 'Guia.ps1', 'Actualizar.ps1') {
+      $origen = Join-Path $guiones $f
+      if (Test-Path $origen) { Copy-Item $origen (Join-Path $Interno $f) -Force }
+    }
+  } else {
   foreach ($f in 'Desinstalar.ps1', 'Actualizar.ps1') {
     $origen = Join-Path $guiones $f
     if (Test-Path $origen) {
@@ -115,6 +123,7 @@ try {
     $origen = Join-Path (Split-Path $guiones -Parent) $f
     $copia = Join-Path $Destino $f
     if ((Test-Path $origen) -and ($f -ne 'Actualizar.bat' -or -not (Test-Path $copia))) { Copy-Item $origen $copia -Force }
+  }
   }
   $reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DescargaRadianDIAN'
   if (Test-Path $reg) { Set-ItemProperty $reg DisplayVersion "$nueva" }
@@ -131,5 +140,5 @@ try {
 } finally {
   if (Test-Path $trabajo) { Remove-Item $trabajo -Recurse -Force -ErrorAction SilentlyContinue }
 }
-if (-not $SinPausa -and -not $yaEnPantalla) { Write-Host ''; Read-Host 'Pulsa Entrar para cerrar' | Out-Null }
+if (-not $SinPausa -and -not $yaEnPantalla) { Write-Host ''; Read-Host 'Pulsa Enter para cerrar' | Out-Null }
 if ($fallo) { exit 1 }
