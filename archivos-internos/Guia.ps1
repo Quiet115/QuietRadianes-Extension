@@ -188,7 +188,7 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]
   # Cartel fijo, sin flecha, para cuando no se reconoce la página: así siempre se ve qué hacer.
   function Set-CartelFijo {
     $texto = "En $($nav.Nombre) abre $($nav.Url)"
-    $detalle = '1. Modo desarrollador   2. Cargar descomprimida   3. Ctrl + V'
+    $detalle = '1. Modo desarrollador   2. Arrastra la carpeta "extension" a la página'
     $ancho = [Math]::Max(360, 40 + [Math]::Max(
         [System.Windows.Forms.TextRenderer]::MeasureText($texto, $fTitulo).Width,
         [System.Windows.Forms.TextRenderer]::MeasureText($detalle, $fDetalle).Width))
@@ -251,7 +251,7 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]
             $cancelar = Find-Elemento $elementos '^(Cancelar|Cancel)$'
             $destino = if ($cancelar) { Get-Rect $cancelar } else {
               New-Object System.Drawing.Rectangle(($ventana.X + [int]($ventana.Width * 0.55)), ($ventana.Y + [int]($ventana.Height * 0.6)), 10, 10) }
-            Set-Senal $destino $ventana 'Esa no es la carpeta: pulsa Cancelar' 'Vuelve a "Cargar descomprimida" y pega con Ctrl + V.' $false
+            Set-Senal $destino $ventana 'Esa no es la carpeta: pulsa Cancelar' 'Después arrastra la carpeta "extension" hasta esta página.' $false
           }
           elseif ($tarjeta = Find-Elemento $elementos '^(QuietRadianes-Extensión|Descarga RADIAN DIAN)$') {
             if ($primera) { return 'ya' }
@@ -267,7 +267,7 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]
           if ($boton) {
             Add-Nota 'botón Cargar localizado'
             $estado.paso = 'cargar'
-            Set-Senal (Get-Rect $boton) $ventana "Pulsa `"$($boton.Name)`"" 'La ruta de la carpeta ya está copiada.' $false
+            Set-Senal (Get-Rect $boton) $ventana 'Arrastra aquí la carpeta "extension"' "O pulsa `"$($boton.Name)`" y pega con Ctrl + V." $false
           } elseif ($interruptor) {
             Add-Nota 'interruptor de desarrollador localizado'
             $estado.paso = 'modo'
@@ -283,7 +283,7 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]
                 Set-Senal $destino $ventana 'Abre este menú y activa el modo desarrollador' 'Está abajo, en el menú de las tres rayas.' $false
               } else {
                 $destino = New-Object System.Drawing.Rectangle(($ventana.Right - 70), ($ventana.Y + 130), 10, 10)
-                Set-Senal $destino $ventana 'Activa el modo desarrollador' 'Después, "Cargar descomprimida" y Ctrl + V.' $false
+                Set-Senal $destino $ventana 'Activa el modo desarrollador' 'Después arrastra la carpeta "extension" a esta página.' $false
               }
             }
           }

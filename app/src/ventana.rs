@@ -60,6 +60,8 @@ extern "system" {
     fn MessageBoxW(ventana: isize, texto: *const u16, titulo: *const u16, tipo: u32) -> i32;
     fn FindWindowW(clase: *const u16, titulo: *const u16) -> isize;
     fn SetForegroundWindow(ventana: isize) -> i32;
+    fn IsIconic(ventana: isize) -> i32;
+    fn ShowWindow(ventana: isize, orden: i32) -> i32;
 }
 
 #[link(name = "kernel32")]
@@ -107,18 +109,38 @@ pub fn preparar() {
     let _ = fs::remove_file(manifiesto);
 }
 
-/// Solo una a la vez: si ya está abierta, la trae al frente o dice qué está haciendo.
-pub fn es_la_unica() -> bool {
-    let nombre = ancho("Local\\QuietRadianes-Extension");
-    // El candado queda tomado hasta que el programa termina.
-    let (candado, error) = unsafe { (CreateMutexW(ptr::null(), 0, nombre.as_ptr()), GetLastError()) };
-    if candado == 0 || error != 183 {
-        return true; // 183 = ya existía
+/// El título que los guiones ponen a su ventana de PowerShell mientras trabajan.
+const TITULO_TRABAJANDO: &str = "QuietRadianes-Extensión: trabajando";
+
+fn candado(nombre: &str) -> bool {
+    let nombre = ancho(nombre);
+    // Queda tomado hasta que el programa termina.
+    let (h, error) = unsafe { (CreateMutexW(ptr::null(), 0, nombre.as_ptr()), GetLastError()) };
+    h == 0 || error != 183 // 183 = ya existía
+}
+
+fn al_frente(ventana: isize) {
+    unsafe {
+        if IsIconic(ventana) != 0 {
+            ShowWindow(ventana, 9); // restaurar
+        }
+        SetForegroundWindow(ventana);
     }
-    let abierta = unsafe { FindWindowW(ancho("#32770").as_ptr(), ancho(TITULO).as_ptr()) };
-    if abierta != 0 {
-        unsafe { SetForegroundWindow(abierta) };
-    } else {
+}
+
+/// Solo una a la vez: otro intento trae al frente lo que ya hay, sin apilar avisos.
+pub fn es_la_unica() -> bool {
+    if candado("Local\\QuietRadianes-Extension") {
+        return true;
+    }
+    let menu = unsafe { FindWindowW(ancho("#32770").as_ptr(), ancho(TITULO).as_ptr()) };
+    let trabajando = unsafe { FindWindowW(ptr::null(), ancho(TITULO_TRABAJANDO).as_ptr()) };
+    if trabajando != 0 {
+        al_frente(trabajando);
+    } else if menu != 0 {
+        al_frente(menu);
+    } else if candado("Local\\QuietRadianes-Extension-aviso") {
+        // como mucho un aviso, aunque se intente abrir muchas veces
         avisar("Ya hay una instalación o actualización en marcha.\n\nMira la ventana de PowerShell que está abierta.");
     }
     false

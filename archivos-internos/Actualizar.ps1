@@ -10,6 +10,7 @@ param(
   [switch]$SinPausa
 )
 $ErrorActionPreference = 'Stop'
+try { $Host.UI.RawUI.WindowTitle = 'QuietRadianes-Extensión: trabajando' } catch { }   # la app la busca por este título
 $Repo = 'Quiet115/QuietRadianes-Extension'
 $NombreExtension = 'QuietRadianes-Extensión'
 $Carpeta = Join-Path $Destino 'extension'

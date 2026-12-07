@@ -10,6 +10,7 @@ param(
   [switch]$SinPausa
 )
 $ErrorActionPreference = 'Stop'
+try { $Host.UI.RawUI.WindowTitle = 'QuietRadianes-Extensión: trabajando' } catch { }   # la app la busca por este título
 $Clave = 'DescargaRadianDIAN'
 $Raiz = Split-Path $PSScriptRoot -Parent   # la carpeta donde están los .bat
 $Origen = Join-Path $PSScriptRoot 'extension-chrome'
@@ -218,6 +219,10 @@ try {
     Add-Registro "página de extensiones abierta sola: $abierta $script:errorAlAbrir"
   }
   Set-Clipboard -Value $Carpeta
+  # La carpeta, abierta y marcada: arrastrarla a la página evita buscarla en la ventana de elegir carpeta.
+  if ($nav -and -not $SinPausa) {
+    try { Start-Process explorer.exe "/select,`"$Carpeta`""; Start-Sleep -Milliseconds 900 } catch { Add-Registro "no pude abrir la carpeta: $($_.Exception.Message)" }
+  }
 
   Write-Host ''
   if ($nav -and -not $abierta) {
@@ -234,9 +239,10 @@ try {
   $cargar = if ($nav) { $nav.Cargar } else { 'Pulsa "Cargar descomprimida".' }
   Write-Host "Tu parte en $nombre (no deja que un programa la haga):" -ForegroundColor Yellow
   Write-Host "  1. $modo Si ya está activado, pasa al 2."
-  Write-Host "  2. $cargar"
-  Write-Host '  3. En la ventana, pulsa Ctrl+V en el campo de la carpeta y "Seleccionar carpeta".'
-  Write-Host '  Si dice "Falta el archivo de manifiesto", elegiste otra carpeta: pulsa Cancelar y repite el paso 2.'
+  Write-Host '  2. Arrastra la carpeta "extension" (en la ventana de archivos que se abrió) hasta esa página y suéltala.' -ForegroundColor White
+  Write-Host ''
+  Write-Host "  Otra forma: $cargar En la ventana, pulsa Ctrl+V en el campo de la carpeta y `"Seleccionar carpeta`"."
+  Write-Host '  Si dice "Falta el archivo de manifiesto", elegiste otra carpeta: pulsa Cancelar y arrastra "extension".'
   Write-Host ''
   Write-Host "La ruta ya está en el portapapeles: $Carpeta"
   Write-Host ''
