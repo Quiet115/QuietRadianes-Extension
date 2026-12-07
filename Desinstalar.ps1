@@ -27,6 +27,41 @@ function Get-NavegadorInstalado {
   return $null
 }
 
+# Chrome ignora las direcciones chrome:// que le pasa otro programa, así que se abre una ventana
+# en blanco y se pega la dirección en su barra. Solo escribe si la ventana de delante es esa
+# ventana en blanco: nunca sobre una página que ya tuvieras abierta.
+function Open-PaginaExtensiones($nav, [string[]]$Extra = @()) {
+  try {
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -Namespace Radian -Name Ventana -MemberDefinition @'
+[DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(System.IntPtr h, System.Text.StringBuilder s, int max);
+'@
+    $enBlanco = {
+      $titulo = New-Object System.Text.StringBuilder 256
+      [void][Radian.Ventana]::GetWindowText([Radian.Ventana]::GetForegroundWindow(), $titulo, 256)
+      $titulo.ToString().StartsWith('about:blank')
+    }
+    Start-Process $nav.Ruta -ArgumentList ($Extra + @('--new-window', 'about:blank'))
+    $fin = (Get-Date).AddSeconds(15)
+    while (-not (& $enBlanco)) {
+      if ((Get-Date) -gt $fin) { return $false }
+      Start-Sleep -Milliseconds 250
+    }
+    Start-Sleep -Milliseconds 900
+    Set-Clipboard -Value $nav.Url
+    foreach ($teclas in '^l', '^v', '{ENTER}') {
+      if ($teclas -ne '{ENTER}' -and -not (& $enBlanco)) { return $false }
+      [System.Windows.Forms.SendKeys]::SendWait($teclas)
+      Start-Sleep -Milliseconds 300
+    }
+    Start-Sleep -Milliseconds 700
+    return $true
+  } catch {
+    return $false
+  }
+}
+
 try {
   Write-Host ''
   Write-Host '== Descarga RADIAN DIAN: desinstalación ==' -ForegroundColor Green
@@ -51,8 +86,13 @@ try {
 
       $nav = $null
       if (-not $SinNavegador) { $nav = Get-NavegadorInstalado }
-      if ($nav) { Start-Process $nav.Ruta $nav.Url }
+      $abierta = $false
+      if ($nav) {
+        Write-Host "Abriendo la página de extensiones en $($nav.Nombre). No toques el teclado unos segundos..."
+        $abierta = Open-PaginaExtensiones $nav
+      }
       Write-Host ''
+      if (-not $abierta -and -not $SinNavegador) { Write-Host 'Si no se abrió, escribe chrome://extensions en la barra de direcciones.' }
       Write-Host 'Último paso, en el navegador:' -ForegroundColor Yellow
       Write-Host '  Busca la tarjeta "Descarga RADIAN DIAN" y pulsa "Quitar" (Chrome no deja hacerlo desde fuera).'
       Write-Host '  Si dice que no se pudo cargar la extensión, también basta con pulsar "Quitar".'

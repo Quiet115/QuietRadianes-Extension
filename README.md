@@ -30,8 +30,8 @@ Chrome no deja instalar extensiones de fuera de su tienda sin que la persona dé
 
 1. En GitHub, botón verde **Code → Download ZIP**. Descomprime el ZIP completo.
 2. Haz doble clic en **`Instalar.bat`**. No pide permisos de administrador.
-3. Copia la extensión a `%LOCALAPPDATA%\DescargaRadian\extension`, la registra en **Configuración → Aplicaciones**, deja esa ruta en el portapapeles y abre la página de extensiones de Chrome (o Brave o Edge).
-4. En esa página: activa **Modo de desarrollador** (arriba a la derecha), pulsa **Cargar descomprimida** (o **Cargar extensión sin empaquetar**), pega la ruta con **Ctrl+V** y pulsa **Seleccionar carpeta**.
+3. Copia la extensión a `%LOCALAPPDATA%\DescargaRadian\extension`, la registra en **Configuración → Aplicaciones**, abre la página de extensiones de Chrome (o Brave o Edge) y deja esa ruta en el portapapeles. Para abrir la página, abre una ventana nueva y escribe la dirección en la barra: no toques el teclado esos segundos.
+4. En esa página: activa **Modo de desarrollador** (arriba a la derecha), pulsa **Cargar descomprimida** (o **Cargar extensión sin empaquetar**), pega la ruta con **Ctrl+V** y pulsa **Seleccionar carpeta**. Vuelve a la ventana del instalador, pulsa Entrar y te abre la DIAN.
 5. Listo: aparece "Descarga RADIAN DIAN". Si quieres, fíjala con el ícono del rompecabezas.
 
 Puedes borrar el ZIP y la carpeta descomprimida: la extensión vive en la carpeta que creó el instalador.
