@@ -141,7 +141,12 @@ fn main() {
     let resultado = match ventana::menu(&estado, &opciones) {
         Ok(INSTALAR) => ejecutar("Instalar.ps1", &destino, &argumentos, true),
         Ok(ACTUALIZAR) => ejecutar("Actualizar.ps1", &destino, &argumentos, true),
-        Ok(ABRIR) => Command::new("explorer.exe").arg(&destino).spawn().map(|_| ()).map_err(|e| e.to_string()),
+        // La carpeta que contiene 'extension', con ella marcada, lista para arrastrarla al navegador.
+        Ok(ABRIR) => Command::new("explorer.exe")
+            .raw_arg(format!("/select,\"{}\"", destino.join("extension").display()))
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string()),
         // Sin esperar, para que el desinstalador pueda borrar también este .exe.
         Ok(DESINSTALAR) => ejecutar("Desinstalar.ps1", &destino, &argumentos, false),
         Ok(_) => Ok(()), // Esc o la X

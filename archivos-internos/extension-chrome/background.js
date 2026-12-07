@@ -94,9 +94,27 @@ async function revisarActualizaciones() {
   return resultado;
 }
 
+// ---------- ¿Llegó el archivo? ----------
+// La DIAN a veces entrega un archivo "error" de 1 byte en lugar del ZIP, y para el navegador eso también es
+// una descarga "hecha". Se mira el historial de descargas, solo desde el momento del clic.
+async function estadoDescarga(cufe, desde) {
+  const lista = await chrome.downloads.search({ startedAfter: new Date(desde - 1000).toISOString() });
+  const nombre = (d) => (d.filename || '').split(/[\\/]/).pop().toLowerCase();
+  const deEste = (d) => nombre(d).startsWith(cufe) || `${d.url} ${d.finalUrl || ''} ${d.referrer || ''}`.includes('dian.gov.co');
+  if (lista.some((d) => deEste(d) && nombre(d).endsWith('.zip') && d.state === 'complete' && d.fileSize > 100)) return 'ok';
+  const fallo = (d) =>
+    /^error( \(\d+\))?(\.[a-z]+)?$/.test(nombre(d)) ||
+    (deEste(d) && (d.state === 'interrupted' || (d.state === 'complete' && d.fileSize <= 100)));
+  if (lista.some(fallo)) return 'fallo';
+  return lista.some((d) => deEste(d) && d.state === 'in_progress') ? 'bajando' : 'nada';
+}
+
 // ---------- Mensajes ----------
 chrome.runtime.onMessage.addListener((msg, sender, responder) => {
-  if (msg.tipo === 'alarma' && sender.tab) {
+  if (msg.tipo === 'descarga') {
+    estadoDescarga(msg.cufe, msg.desde).then(responder, () => responder(null));
+    return true; // respuesta asíncrona
+  } else if (msg.tipo === 'alarma' && sender.tab) {
     pestana = { tabId: sender.tab.id, windowId: sender.tab.windowId };
     chrome.notifications.create(ID_ALARMA, {
       type: 'basic',

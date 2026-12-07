@@ -11,6 +11,9 @@
   const ESPERA_ANTES_DE_ALARMA_MS = 8000; // si la verificación tarda más, Cloudflare está pidiendo la casilla
   const ESPERA_MAXIMA_VERIFICACION_MS = 15 * 60 * 1000;
   const MAX_NO_ENCONTRADOS_SEGUIDOS = 3; // más seguidos suele ser sesión cerrada
+  const ESPERA_ARCHIVO_MS = 60_000; // cuánto esperar a que aparezca el ZIP
+  const ESPERA_ENTRE_INTENTOS_MS = 5000;
+  const MAX_SIN_ARCHIVO_SEGUIDOS = 3; // más seguidos: la DIAN o el navegador están fallando
   const TEXTO = {
     ok: 'descargado',
     'no-encontrado': 'no aparece',
@@ -226,61 +229,116 @@
     return null;
   }
 
-  // Procesa el documento actual. Devuelve 'ok', 'no-encontrado', 'sin-boton' o 'detener'.
-  async function procesar() {
-    const cufe = estado.cufes[estado.idx];
-    const campo = document.getElementById('DocumentKey');
-    const buscar = document.querySelector('.btn-search');
-    if (!campo || !buscar) {
-      avisar('No encuentro el campo "Código único". Recarga la página de Documentos recibidos.', 'error');
-      return 'detener';
-    }
+  const preguntarArchivo = (cufe, desde) =>
+    chrome.runtime.sendMessage({ tipo: 'descarga', cufe, desde }).catch(() => null);
 
-    avisar('Buscando en la DIAN…');
-    campo.value = cufe;
-    campo.dispatchEvent(new Event('input', { bubbles: true }));
-    campo.dispatchEvent(new Event('change', { bubbles: true }));
-    buscar.click();
-    await dormir(400);
-    if (!(await esperar(() => !buscar.disabled, 90_000))) {
-      if (!pedirPausa) avisar('La DIAN no respondió a la búsqueda. Pulsa para reintentar.', 'error');
-      return 'detener';
+  // Espera a que el navegador tenga de verdad el ZIP. Devuelve 'ok', 'fallo' o 'nada'.
+  async function esperarArchivo(cufe, desde) {
+    const fin = Date.now() + ESPERA_ARCHIVO_MS;
+    let r = 'nada';
+    // 'bajando' alarga la espera (por ejemplo, si el navegador pregunta dónde guardar).
+    while (Date.now() < fin || (r === 'bajando' && Date.now() < fin + 4 * ESPERA_ARCHIVO_MS)) {
+      await dormir(1000);
+      r = await preguntarArchivo(cufe, desde);
+      if (!r) return 'ok'; // sin respuesta (extensión a medio actualizar): como antes
+      if (r === 'ok' || r === 'fallo') return r;
     }
-    await dormir(300);
+    return 'nada';
+  }
 
-    const fila = buscarFila(cufe);
-    if (!fila) {
-      estado.resultados[cufe] = 'no-encontrado';
-      avanzar();
-      await guardar();
-      avisar('Ese CUFE no aparece en Documentos recibidos.', 'error');
-      return 'no-encontrado';
-    }
-    const descargar = fila.querySelector('td.no-navigate button, button[class*="download"]');
-    if (!descargar) {
-      estado.resultados[cufe] = 'error';
-      avanzar();
-      await guardar();
-      avisar('La fila no tiene botón de descarga (la DIAN no deja bajar ese documento).', 'error');
-      return 'sin-boton';
-    }
-
-    if (!(await esperarVerificacion())) {
-      if (!pedirPausa) avisar('La verificación de Cloudflare no se completó. Pulsa para reintentar.', 'error');
-      return 'detener';
-    }
-
-    // Si la página se recarga durante la descarga, al volver se sabrá cuál quedó a medias.
-    estado.pendiente = cufe;
-    await guardar();
-    descargar.click();
-    await dormir(2500);
+  function anotarDescargado(cufe) {
     estado.pendiente = null;
     estado.resultados[cufe] = 'ok';
     avanzar();
+    avisar('Descargado.', 'ok');
+    return guardar();
+  }
+
+  // Procesa el documento actual. Devuelve 'ok', 'no-encontrado', 'sin-boton', 'sin-archivo' o 'detener'.
+  async function procesar() {
+    const cufe = estado.cufes[estado.idx];
+    let desde = 0;
+    for (let intento = 1; intento <= 2; intento++) {
+      if (intento === 2) {
+        avisar('La DIAN no entregó el archivo. Lo intento otra vez…', 'error');
+        await dormir(ESPERA_ENTRE_INTENTOS_MS);
+        if (pedirPausa) return 'detener';
+        // Por si el primero llegó tarde: así no se baja dos veces.
+        if ((await preguntarArchivo(cufe, desde)) === 'ok') {
+          await anotarDescargado(cufe);
+          return 'ok';
+        }
+      }
+      const campo = document.getElementById('DocumentKey');
+      const buscar = document.querySelector('.btn-search');
+      if (!campo || !buscar) {
+        avisar('No encuentro el campo "Código único". Recarga la página de Documentos recibidos.', 'error');
+        return 'detener';
+      }
+
+      avisar('Buscando en la DIAN…');
+      campo.value = cufe;
+      campo.dispatchEvent(new Event('input', { bubbles: true }));
+      campo.dispatchEvent(new Event('change', { bubbles: true }));
+      buscar.click();
+      await dormir(400);
+      if (!(await esperar(() => !buscar.disabled, 90_000))) {
+        if (pedirPausa) return 'detener';
+        if (corriendo && estado.recargado !== cufe) {
+          // Una sola vez por documento: recargar la página y seguir solo donde iba.
+          estado.recargado = cufe;
+          estado.seguir = Date.now();
+          await guardar();
+          avisar('La DIAN no respondió. Recargo la página y sigo solo…', 'error');
+          location.reload();
+        } else {
+          avisar('La DIAN no respondió a la búsqueda. Recarga la página (F5) y pulsa "Descargar todos".', 'error');
+        }
+        return 'detener';
+      }
+      await dormir(300);
+
+      const fila = buscarFila(cufe);
+      if (!fila) {
+        estado.resultados[cufe] = 'no-encontrado';
+        avanzar();
+        await guardar();
+        avisar('Ese CUFE no aparece en Documentos recibidos.', 'error');
+        return 'no-encontrado';
+      }
+      const descargar = fila.querySelector('td.no-navigate button, button[class*="download"]');
+      if (!descargar) {
+        estado.resultados[cufe] = 'error';
+        avanzar();
+        await guardar();
+        avisar('La fila no tiene botón de descarga (la DIAN no deja bajar ese documento).', 'error');
+        return 'sin-boton';
+      }
+
+      if (!(await esperarVerificacion())) {
+        if (!pedirPausa) avisar('La verificación de Cloudflare no se completó. Pulsa para reintentar.', 'error');
+        return 'detener';
+      }
+
+      // Si la página se recarga durante la descarga, al volver se sabrá cuál quedó a medias.
+      estado.pendiente = cufe;
+      await guardar();
+      desde = Date.now();
+      descargar.click();
+      avisar('Esperando el archivo…');
+      const llego = await esperarArchivo(cufe, desde);
+      if (llego === 'ok') {
+        await anotarDescargado(cufe);
+        return 'ok';
+      }
+      estado.pendiente = null;
+      await guardar();
+    }
+    estado.resultados[cufe] = 'error';
+    avanzar();
     await guardar();
-    avisar('Descarga enviada al navegador.', 'ok');
-    return 'ok';
+    avisar('La DIAN no entregó el archivo, ni al segundo intento. Quedó anotado como error.', 'error');
+    return 'sin-archivo';
   }
 
   function mensajeFinal() {
@@ -293,6 +351,7 @@
     pedirPausa = false;
     pintar();
     let noEncontradosSeguidos = 0;
+    let sinArchivoSeguidos = 0;
     try {
       while (estado.idx < estado.cufes.length && !pedirPausa) {
         ocupado = true;
@@ -302,10 +361,20 @@
         if (r === 'detener') break;
         noEncontradosSeguidos = r === 'no-encontrado' ? noEncontradosSeguidos + 1 : 0;
         if (noEncontradosSeguidos >= MAX_NO_ENCONTRADOS_SEGUIDOS) {
-          await deshacerNoEncontrados(MAX_NO_ENCONTRADOS_SEGUIDOS);
+          await deshacer('no-encontrado', MAX_NO_ENCONTRADOS_SEGUIDOS);
           avisar(
             `${MAX_NO_ENCONTRADOS_SEGUIDOS} CUFE seguidos no aparecen. Puede que la DIAN haya cerrado la sesión: ` +
             'recarga la página, entra de nuevo si hace falta y pulsa "Descargar todos" para seguir.',
+            'error'
+          );
+          break;
+        }
+        sinArchivoSeguidos = r === 'sin-archivo' ? sinArchivoSeguidos + 1 : 0;
+        if (sinArchivoSeguidos >= MAX_SIN_ARCHIVO_SEGUIDOS) {
+          await deshacer('error', MAX_SIN_ARCHIVO_SEGUIDOS);
+          avisar(
+            `${MAX_SIN_ARCHIVO_SEGUIDOS} documentos seguidos sin archivo. Recarga la página (F5), revisa que el ` +
+            'navegador no esté bloqueando las descargas y pulsa "Descargar todos".',
             'error'
           );
           break;
@@ -327,13 +396,13 @@
     }
   }
 
-  // Vuelve a dejar pendientes los últimos N "no aparece" y se ubica en el primero de ellos.
-  async function deshacerNoEncontrados(n) {
+  // Vuelve a dejar pendientes los últimos N con ese resultado y se ubica en el primero de ellos.
+  async function deshacer(resultado, n) {
     let quitados = 0;
     let i = estado.idx - 1;
     while (i >= 0 && quitados < n) {
       const cufe = estado.cufes[i];
-      if (estado.resultados[cufe] === 'no-encontrado') {
+      if (estado.resultados[cufe] === resultado) {
         delete estado.resultados[cufe];
         quitados++;
       }
@@ -519,6 +588,16 @@
       guardar();
       avisar('La página se recargó durante la última descarga. Revisa si bajó; si no, pulsa "Descargar todos" para seguir desde ahí.', 'error');
     }
+    // La recargó la propia extensión porque la DIAN no respondía: sigue sola (solo si fue hace un momento).
+    const seguir = estado.seguir && Date.now() - estado.seguir < 120_000;
+    if (estado.seguir) {
+      estado.seguir = null;
+      guardar();
+    }
     pintar();
+    if (seguir) {
+      avisar('Página recargada. Sigo en 3 segundos…');
+      setTimeout(() => { if (!corriendo && !ocupado) descargarTodos(); }, 3000);
+    }
   });
 })();

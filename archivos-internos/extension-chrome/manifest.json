@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "QuietRadianes-Extensión",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "description": "Descarga en serie los ZIP de documentos recibidos en la DIAN a partir de una lista de CUFE, y avisa cuando Cloudflare pide verificar.",
-  "permissions": ["storage", "notifications"],
+  "permissions": ["storage", "notifications", "downloads"],
   "icons": { "128": "icono128.png" },
   "background": { "service_worker": "background.js" },
   "content_scripts": [

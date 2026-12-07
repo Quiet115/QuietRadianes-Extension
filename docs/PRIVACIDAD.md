@@ -30,6 +30,7 @@ Si instalaste la extensión con "Cargar sin empaquetar", una vez al día (como m
 - **Acceso a `https://catalogo-vpfe.dian.gov.co/Document/Received*`**: para mostrar el panel y operar el formulario de esa página.
 - **storage**: para recordar tu lista y el avance entre sesiones.
 - **notifications**: para avisarte cuando Cloudflare pide verificar y cuando hay una versión nueva.
+- **downloads**: para comprobar que el ZIP de cada documento llegó de verdad (la DIAN a veces entrega un archivo de error). Solo mira las descargas hechas desde el momento en que pulsa el botón, y no envía nada fuera de tu equipo.
 
 ## Cambios y contacto
 

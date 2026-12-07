@@ -2,7 +2,8 @@
 # Solo MIRA la ventana del navegador (para saber dónde está cada botón); nunca hace clic ni escribe.
 # La flecha deja pasar el ratón, así que no estorba.
 
-function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]$Registro) {
+function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]$Registro,
+  [IntPtr]$VentanaNav = [IntPtr]::Zero, [IntPtr]$VentanaCarpeta = [IntPtr]::Zero) {
   $ErrorActionPreference = 'Continue'   # un fallo suelto al leer la ventana no debe cortar la guía
   # Cada hecho se anota una sola vez en el registro de instalación.
   $anotado = @{}
@@ -26,6 +27,11 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]
 [DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr h, int cmd);
 [DllImport("user32.dll")] public static extern bool SetWindowPos(System.IntPtr h, System.IntPtr after, int x, int y, int cx, int cy, uint flags);
 [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint p, ref bool value, uint ini);
+[StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+[DllImport("user32.dll")] public static extern System.IntPtr WindowFromPoint(POINT p);
+[DllImport("user32.dll")] public static extern System.IntPtr GetAncestor(System.IntPtr h, uint flags);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr h);
+[DllImport("user32.dll")] public static extern bool IsIconic(System.IntPtr h);
 '@
   }
   [void][Radian.Guia]::SetProcessDPIAware()
@@ -151,6 +157,37 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]
     $b = $c.BoundingRectangle
     New-Object System.Drawing.Rectangle([int]$b.X, [int]$b.Y, [int]$b.Width, [int]$b.Height)
   }
+  # ¿Se ve ese punto, o hay otra ventana encima? (la propia flecha deja pasar y no cuenta)
+  function Test-AlaVista($rect, [IntPtr]$ventana) {
+    $p = New-Object Radian.Guia+POINT
+    $p.X = $rect.X + [int]($rect.Width / 2)
+    $p.Y = $rect.Y + [int]($rect.Height / 2)
+    [Radian.Guia]::GetAncestor([Radian.Guia]::WindowFromPoint($p), 2) -eq $ventana
+  }
+  # La ventana de extensiones del navegador, aunque no sea la que está delante.
+  function Find-Pagina {
+    $candidatas = @($VentanaNav) + @(Get-Process -Name $proceso -ErrorAction SilentlyContinue | ForEach-Object { $_.MainWindowHandle })
+    foreach ($c in $candidatas) {
+      if ($c -ne [IntPtr]::Zero -and [Radian.Guia]::IsWindowVisible($c) -and -not [Radian.Guia]::IsIconic($c) -and (Get-Texto $c) -match '(?i)extens') { return $c }
+    }
+    [IntPtr]::Zero
+  }
+  # El icono de la carpeta 'extension' en la ventana de archivos, si está a la vista.
+  function Find-CarpetaEnPantalla {
+    if ($VentanaCarpeta -eq [IntPtr]::Zero -or -not [Radian.Guia]::IsWindowVisible($VentanaCarpeta) -or [Radian.Guia]::IsIconic($VentanaCarpeta)) { return $null }
+    $nombre = Split-Path $Carpeta -Leaf
+    foreach ($el in (Get-Elementos $VentanaCarpeta)) {
+      try {
+        $c = $el.Current
+        if ($c.ControlType -ne [System.Windows.Automation.ControlType]::ListItem -or $c.Name -ne $nombre -or $c.IsOffscreen) { continue }
+        $r = Get-Rect $c
+        # El elemento es una fila ancha: se señala su principio, donde está el icono.
+        $r.Width = [Math]::Min($r.Width, $r.Height * 4)
+        if (Test-AlaVista $r $VentanaCarpeta) { return $r }
+      } catch { }
+    }
+    $null
+  }
 
   # Coloca el cartel hacia el centro de la ventana y la flecha entre el cartel y el botón.
   function Set-Senal($destino, $ventana, [string]$texto, [string]$detalle, [bool]$teclas) {
@@ -220,7 +257,15 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]
         $frente = [Radian.Guia]::GetForegroundWindow()
         $procId = [uint32]0
         [void][Radian.Guia]::GetWindowThreadProcessId($frente, [ref]$procId)
-        $suyo = (Get-Process -Id $procId -ErrorAction SilentlyContinue).ProcessName -eq $proceso
+        $delante = (Get-Process -Id $procId -ErrorAction SilentlyContinue).ProcessName
+        $suyo = $delante -eq $proceso
+        # Con la ventana de la carpeta o la del instalador delante, el navegador sigue a la vista detrás:
+        # la flecha tiene que salir igual (antes se escondía hasta hacer clic en el navegador).
+        $detras = $false
+        if (-not $suyo -and $delante -in 'explorer', 'powershell', 'WindowsTerminal', 'conhost', 'OpenConsole') {
+          $pagina = Find-Pagina
+          if ($pagina -ne [IntPtr]::Zero) { $frente = $pagina; $suyo = $true; $detras = $true }
+        }
         $rc = New-Object Radian.Guia+RECT
         [void][Radian.Guia]::GetWindowRect($frente, [ref]$rc)
         $ventana = New-Object System.Drawing.Rectangle($rc.Left, $rc.Top, ($rc.Right - $rc.Left), ($rc.Bottom - $rc.Top))
@@ -268,11 +313,20 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]
           if ($boton) {
             Add-Nota 'botón Cargar localizado'
             $estado.paso = 'cargar'
-            Set-Senal (Get-Rect $boton) $ventana 'Arrastra aquí la carpeta "extension"' "O pulsa `"$($boton.Name)`" y pega con Ctrl + V." $false
+            $icono = Find-CarpetaEnPantalla
+            if ($icono) {
+              Add-Nota 'flecha en la carpeta para arrastrarla'
+              $zona = [System.Windows.Forms.Screen]::FromHandle($VentanaCarpeta).WorkingArea
+              Set-Senal $icono $zona 'Arrastra esta carpeta al navegador' 'Suéltala sobre la página de extensiones.' $false
+            } elseif (-not $detras -or (Test-AlaVista (Get-Rect $boton) $frente)) {
+              Set-Senal (Get-Rect $boton) $ventana 'Arrastra aquí la carpeta "extension"' "O pulsa `"$($boton.Name)`" y pega con Ctrl + V." $false
+            } else { Hide-Senal }
           } elseif ($interruptor) {
             Add-Nota 'interruptor de desarrollador localizado'
             $estado.paso = 'modo'
-            Set-Senal (Get-Rect $interruptor) $ventana 'Activa el modo desarrollador' 'Haz clic en este interruptor.' $false
+            if (-not $detras -or (Test-AlaVista (Get-Rect $interruptor) $frente)) {
+              Set-Senal (Get-Rect $interruptor) $ventana 'Activa el modo desarrollador' 'Haz clic en este interruptor.' $false
+            } else { Hide-Senal }
           } else {
             # Si el navegador no deja leer la página, se señala el sitio habitual.
             if (-not $sinPistas) { $sinPistas = Get-Date }

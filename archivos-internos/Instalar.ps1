@@ -116,11 +116,51 @@ function Open-PaginaExtensiones($nav, [string[]]$Extra = @()) {
       Start-Sleep -Milliseconds 300
     }
     Start-Sleep -Milliseconds 700
+    $script:ventanaNav = [Radian.Ventana]::GetForegroundWindow()   # la guía la señala aunque quede detrás
     return $true
   } catch {
     $script:errorAlAbrir = $_.Exception.Message
     return $false
   }
+}
+
+# Abre la carpeta que CONTIENE 'extension', con ella marcada, en una ventana pequeña abajo a la izquierda,
+# lista para arrastrarla a la página. Devuelve esa ventana (para señalarla y cerrarla al terminar).
+function Show-Carpeta([string]$carpeta, [IntPtr]$junto) {
+  $padre = Split-Path $carpeta -Parent
+  $shell = New-Object -ComObject Shell.Application
+  Start-Process explorer.exe "/select,`"$carpeta`""
+  $v = $null
+  foreach ($i in 1..24) {
+    Start-Sleep -Milliseconds 250
+    $v = $shell.Windows() | Where-Object { try { $_.Document.Folder.Self.Path -in $padre, $carpeta } catch { $false } } | Select-Object -First 1
+    if ($v) { break }
+  }
+  if (-not $v) { Add-Registro 'no encontré la ventana de la carpeta'; return $null }
+  Add-Registro "la ventana de la carpeta muestra: $($v.Document.Folder.Self.Path)"
+  # En algún equipo se abre por dentro de 'extension': desde ahí no se puede arrastrar, así que se sube un nivel.
+  if ($v.Document.Folder.Self.Path -eq $carpeta) {
+    $v.Navigate($padre)
+    foreach ($i in 1..20) { Start-Sleep -Milliseconds 200; if (-not $v.Busy -and $v.Document.Folder.Self.Path -eq $padre) { break } }
+  }
+  try { $v.Document.SelectItem($v.Document.Folder.ParseName((Split-Path $carpeta -Leaf)), 29) } catch { }
+  try {
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    Add-Type -Namespace Radian -Name Colocar -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr h, int cmd);
+[DllImport("user32.dll")] public static extern bool SetWindowPos(System.IntPtr h, System.IntPtr after, int x, int y, int cx, int cy, uint flags);
+'@
+    [void][Radian.Colocar]::SetProcessDPIAware()
+    $g = [System.Drawing.Graphics]::FromHwnd([IntPtr]::Zero); $escala = $g.DpiX / 96; $g.Dispose()
+    $zona = if ($junto -ne [IntPtr]::Zero) { [System.Windows.Forms.Screen]::FromHandle($junto).WorkingArea } else { [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea }
+    $ancho = [int][Math]::Min(640 * $escala, $zona.Width * 0.5)
+    $alto = [int][Math]::Min(400 * $escala, $zona.Height * 0.5)
+    $h = [IntPtr][long]$v.HWND
+    [void][Radian.Colocar]::ShowWindow($h, 9)   # restaurar, por si salió maximizada
+    [void][Radian.Colocar]::SetWindowPos($h, [IntPtr]::Zero, $zona.X + 16, $zona.Bottom - $alto - 16, $ancho, $alto, 0x0040)
+  } catch { Add-Registro "no pude colocar la ventana de la carpeta: $($_.Exception.Message)" }
+  $v
 }
 
 # Anota lo que pasó en instalacion.log (queda en este equipo; no se envía a ningún sitio).
@@ -235,6 +275,7 @@ try {
 
   # 3. Abrir la página de extensiones y dejar la ruta en el portapapeles
   $abierta = $false
+  $ventanaNav = [IntPtr]::Zero
   if ($nav) {
     Write-Host ''
     Write-Host "Abriendo la página de extensiones en $($nav.Nombre). No toques el teclado unos segundos..."
@@ -243,8 +284,9 @@ try {
   }
   Set-Clipboard -Value $Carpeta
   # La carpeta, abierta y marcada: arrastrarla a la página evita buscarla en la ventana de elegir carpeta.
+  $explorador = $null
   if ($nav -and -not $SinPausa) {
-    try { Start-Process explorer.exe "/select,`"$Carpeta`""; Start-Sleep -Milliseconds 900 } catch { Add-Registro "no pude abrir la carpeta: $($_.Exception.Message)" }
+    try { $explorador = Show-Carpeta $Carpeta $ventanaNav } catch { Add-Registro "no pude abrir la carpeta: $($_.Exception.Message)" }
   }
 
   Write-Host ''
@@ -288,7 +330,10 @@ try {
         # Se descartan teclas pendientes: un Enter atrasado quitaría la guía antes de verla.
         try { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } } catch { }
         . $guia
-        $resultado = Show-GuiaExtension $nav $Carpeta -Registro $Bitacora
+        $enCarpeta = if ($explorador) { [IntPtr][long]$explorador.HWND } else { [IntPtr]::Zero }
+        $resultado = Show-GuiaExtension $nav $Carpeta -Registro $Bitacora -VentanaNav $ventanaNav -VentanaCarpeta $enCarpeta
+        # Ya cargada: la ventana de la carpeta sobra.
+        if ($resultado -eq 'listo' -and $explorador) { try { $explorador.Quit() } catch { } }
       } catch {
         Add-Registro "la guía falló: $($_.Exception.Message)"
         Write-Host 'No pude mostrar la flecha; sigue los pasos de arriba.' -ForegroundColor Yellow
