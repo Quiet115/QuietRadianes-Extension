@@ -1,6 +1,6 @@
 # QuietRadianes-Extensión (no oficial, para la DIAN)
 
-Extensión para Chrome, Edge, Brave, Opera, Opera GX y Firefox que descarga en serie los ZIP (PDF + XML) de los **documentos recibidos** en el catálogo de facturación electrónica de la DIAN, a partir de una lista de CUFE/CUDE.
+Extensión para Chrome, Edge, Brave, Opera y Opera GX (Firefox, en camino) que descarga en serie los ZIP (PDF + XML) de los **documentos recibidos** en el catálogo de facturación electrónica de la DIAN, a partir de una lista de CUFE/CUDE.
 
 > **Proyecto independiente.** No está afiliado, avalado ni patrocinado por la DIAN ni por Cloudflare. Funciona solo con **tu propia sesión** y tus propios documentos. Úsala respetando los términos de uso de la DIAN.
 
@@ -35,7 +35,7 @@ La DIAN protege cada descarga con una verificación de Cloudflare. En un navegad
 
 ## Requisitos
 
-- Chrome, Edge, Brave, Opera u Opera GX. El instalador es para Windows; en macOS o Linux se carga a mano. Firefox todavía no es compatible.
+- Chrome, Edge, Brave, Opera u Opera GX. El instalador es para Windows; en macOS o Linux se carga a mano. Firefox está pendiente de la firma de Mozilla.
 - Una cuenta de la DIAN con acceso a **Documentos recibidos** (persona natural o empresa).
 - Tu lista de CUFE, por ejemplo la columna **CUFE/CUDE** del Excel que exporta la propia DIAN en Histórico → Documentos recibidos.
 
@@ -56,7 +56,7 @@ Puedes borrar la descarga: queda instalada en su carpeta, con el icono **QuietRa
 
 Si el antivirus no deja usar el `.exe`: botón verde **Code → Download ZIP**, descomprime todo y abre `Instalar.bat`. En ese caso se actualiza con `Actualizar.bat` y se quita con `Desinstalar.bat`.
 
-**En Firefox** no hay modo desarrollador ni carpetas: al elegirlo, la aplicación abre el complemento firmado por Mozilla y solo hay que pulsar **Añadir**. Firefox 140 o posterior; se actualiza solo.
+**En Firefox** (disponible cuando Mozilla firme el complemento) no hay modo desarrollador ni carpetas: al elegirlo, la aplicación abre el complemento firmado por Mozilla y solo hay que pulsar **Añadir**. Firefox 140 o posterior; se actualiza solo.
 
 **A mano (macOS, Linux o sin instalador)**
 
@@ -85,6 +85,8 @@ Otros botones: **Solo este** (un documento), **Anterior**, **Saltar**, **Nueva l
 | Cloudflare pide la casilla | Se detiene y te avisa | Márcala; sigue sola |
 | Un CUFE no aparece en tus recibidos | Lo marca "no aparece" y sigue | Revísalo en el Resumen |
 | 3 CUFE seguidos no aparecen | Pausa y los deja pendientes | Suele ser sesión cerrada: entra de nuevo y pulsa Descargar todos |
+| La DIAN no responde a la búsqueda | Reintenta sola y, si sigue igual, recarga la página y continúa | Nada |
+| La DIAN entrega un archivo de error en vez del ZIP | Vuelve a descargarlo; si falla dos veces, lo anota como error | En el Resumen, reintentar los que no bajaron |
 | La página se recarga en plena descarga | Marca ese documento como "revisar" | Comprueba si bajó y reintenta |
 | Cierras Chrome a la mitad | Recuerda el avance | Vuelve a abrir la página y pulsa Descargar todos |
 
@@ -115,11 +117,12 @@ Todo ocurre en tu navegador. Los CUFE y el avance se guardan solo en tu equipo y
 - **Acceso a `catalogo-vpfe.dian.gov.co/Document/Received*`**: es la única página donde actúa.
 - **storage**: guardar tu lista y el avance.
 - **notifications**: el aviso cuando Cloudflare pide verificar y cuando hay una versión nueva.
+- **downloads**: comprobar que el ZIP de cada documento llegó de verdad.
 
 ## Limitaciones
 
 - Si la DIAN cambia el diseño de la página, puede dejar de funcionar hasta que se actualice `content.js`.
-- Marca un documento como descargado cuando Chrome recibe la orden de descarga; no comprueba que el ZIP haya llegado completo.
+- Comprueba que el navegador haya recibido el ZIP, no el contenido que trae dentro.
 - Solo baja lo que tu cuenta ya puede descargar a mano.
 
 ## Licencia
