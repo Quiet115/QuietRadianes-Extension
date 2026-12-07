@@ -458,8 +458,18 @@
 
   function mostrarAviso(info) {
     avisoActualizacion.replaceChildren();
+    // Los archivos nuevos ya están en la carpeta (Actualizar.bat): se aplican solos, una vez por versión
+    // y solo si no hay una descarga en marcha.
+    if (info.enDisco && !corriendo && !ocupado && sessionStorage.getItem('radianAplicada') !== info.enDisco) {
+      sessionStorage.setItem('radianAplicada', info.enDisco);
+      avisoActualizacion.textContent = `Actualizando a la versión ${info.enDisco}…`;
+      avisoActualizacion.hidden = false;
+      chrome.runtime.sendMessage({ tipo: 'recargar' }).catch(() => {});
+      setTimeout(() => location.reload(), 2000);
+      return;
+    }
     if (info.enDisco) {
-      // Los archivos ya se reemplazaron (Actualizar.bat), falta que Chrome los cargue.
+      // La recarga automática no bastó o hay una descarga en marcha: queda el botón.
       const aplicar = el('button', { type: 'button', textContent: 'Aplicar ahora' });
       aplicar.addEventListener('click', () => {
         avisoActualizacion.replaceChildren('Extensión recargada. Pulsa F5 en esta página para empezar con la versión nueva.');

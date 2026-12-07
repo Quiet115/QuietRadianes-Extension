@@ -10,24 +10,7 @@ $ErrorActionPreference = 'Stop'
 $Clave = 'DescargaRadianDIAN'
 $reg = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$Clave"
 
-function Get-NavegadorInstalado {
-  $opciones = @(
-    @{ Nombre = 'Chrome'; Exe = 'chrome.exe'; Url = 'chrome://extensions' },
-    @{ Nombre = 'Brave'; Exe = 'brave.exe'; Url = 'brave://extensions' },
-    @{ Nombre = 'Edge'; Exe = 'msedge.exe'; Url = 'edge://extensions' }
-  )
-  foreach ($o in $opciones) {
-    foreach ($raiz in 'HKCU', 'HKLM') {
-      try {
-        $ruta = (Get-Item "${raiz}:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\$($o.Exe)" -ErrorAction Stop).GetValue('')
-        if ($ruta -and (Test-Path $ruta)) { return @{ Nombre = $o.Nombre; Ruta = $ruta; Url = $o.Url } }
-      } catch { }
-    }
-  }
-  return $null
-}
-
-# Chrome ignora las direcciones chrome:// que le pasa otro programa, así que se abre una ventana
+# Los navegadores ignoran las direcciones chrome:// que les pasa otro programa, así que se abre una ventana
 # en blanco y se pega la dirección en su barra. Solo escribe si la ventana de delante es esa
 # ventana en blanco: nunca sobre una página que ya tuvieras abierta.
 function Open-PaginaExtensiones($nav, [string[]]$Extra = @()) {
@@ -35,6 +18,7 @@ function Open-PaginaExtensiones($nav, [string[]]$Extra = @()) {
     Add-Type -AssemblyName System.Windows.Forms
     Add-Type -Namespace Radian -Name Ventana -MemberDefinition @'
 [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr h, int cmd);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(System.IntPtr h, System.Text.StringBuilder s, int max);
 '@
     $enBlanco = {
@@ -48,6 +32,8 @@ function Open-PaginaExtensiones($nav, [string[]]$Extra = @()) {
       if ((Get-Date) -gt $fin) { return $false }
       Start-Sleep -Milliseconds 250
     }
+    # Maximizada, para que no esconda botones (Edge oculta el interruptor en ventanas estrechas)
+    [void][Radian.Ventana]::ShowWindow([Radian.Ventana]::GetForegroundWindow(), 3)
     Start-Sleep -Milliseconds 900
     Set-Clipboard -Value $nav.Url
     foreach ($teclas in '^l', '^v', '{ENTER}') {
@@ -76,6 +62,8 @@ try {
       if ($r -notmatch '^[sSyY]') { Write-Host 'Cancelado, no se borró nada.'; $cancelado = $true }
     }
     if (-not $cancelado) {
+      # Navegador elegido al instalar (se lee antes de borrar la entrada)
+      $guardado = Get-ItemProperty $reg -ErrorAction SilentlyContinue
       if (Test-Path $reg) { Remove-Item $reg -Recurse -Force }
       if ($hayCarpeta) {
         # Este script puede estar dentro de la carpeta: se borra en segundo plano cuando termine.
@@ -85,16 +73,22 @@ try {
       Write-Host 'Carpeta y entrada de Aplicaciones eliminadas.'
 
       $nav = $null
-      if (-not $SinNavegador) { $nav = Get-NavegadorInstalado }
+      if (-not $SinNavegador -and $guardado.NavegadorRuta -and (Test-Path $guardado.NavegadorRuta)) {
+        $nav = @{ Nombre = $guardado.NavegadorNombre; Ruta = $guardado.NavegadorRuta; Url = $guardado.NavegadorUrl }
+      }
       $abierta = $false
       if ($nav) {
         Write-Host "Abriendo la página de extensiones en $($nav.Nombre). No toques el teclado unos segundos..."
         $abierta = Open-PaginaExtensiones $nav
       }
       Write-Host ''
-      if (-not $abierta -and -not $SinNavegador) { Write-Host 'Si no se abrió, escribe chrome://extensions en la barra de direcciones.' }
-      Write-Host 'Último paso, en el navegador:' -ForegroundColor Yellow
-      Write-Host '  Busca la tarjeta "Descarga RADIAN DIAN" y pulsa "Quitar" (Chrome no deja hacerlo desde fuera).'
+      if (-not $abierta) {
+        $url = if ($guardado.NavegadorUrl) { $guardado.NavegadorUrl } else { 'chrome://extensions (edge://, brave:// u opera:// según el navegador)' }
+        Write-Host "Abre en tu navegador: $url"
+      }
+      $nombre = if ($guardado.NavegadorNombre) { $guardado.NavegadorNombre } else { 'el navegador' }
+      Write-Host "Último paso, en $nombre (y en cualquier otro donde la hayas cargado):" -ForegroundColor Yellow
+      Write-Host '  Busca la tarjeta "Descarga RADIAN DIAN" y pulsa "Quitar" (el navegador no deja hacerlo desde fuera).'
       Write-Host '  Si dice que no se pudo cargar la extensión, también basta con pulsar "Quitar".'
       Write-Host 'La lista de CUFE guardada se va con la extensión.'
     }

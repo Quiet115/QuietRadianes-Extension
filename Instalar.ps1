@@ -3,6 +3,7 @@
 # abre la página de extensiones del navegador y, al final, la DIAN. Chrome exige que los pasos
 # que autorizan la extensión (modo de desarrollador y cargarla) los haga la persona.
 param(
+  [string]$Navegador,   # chrome, edge, brave, opera u operagx; si no se indica, se pregunta
   [string]$Destino = (Join-Path $env:LOCALAPPDATA 'DescargaRadian'),
   [switch]$SinNavegador,
   [switch]$SinPausa
@@ -12,24 +13,68 @@ $Clave = 'DescargaRadianDIAN'
 $Origen = Join-Path $PSScriptRoot 'extension-chrome'
 $Carpeta = Join-Path $Destino 'extension'
 
-function Get-NavegadorInstalado {
-  $opciones = @(
-    @{ Nombre = 'Chrome'; Exe = 'chrome.exe'; Url = 'chrome://extensions' },
-    @{ Nombre = 'Brave'; Exe = 'brave.exe'; Url = 'brave://extensions' },
-    @{ Nombre = 'Edge'; Exe = 'msedge.exe'; Url = 'edge://extensions' }
+# Navegadores compatibles que estén instalados en este equipo.
+function Get-Navegadores {
+  $pf = $env:ProgramFiles
+  $pf86 = ${env:ProgramFiles(x86)}
+  $local = $env:LOCALAPPDATA
+  $arribaDerecha = 'Activa "Modo de desarrollador" (arriba a la derecha).'
+  $cargar = 'Pulsa "Cargar descomprimida" (o "Cargar extensión sin empaquetar").'
+  $todos = @(
+    @{ Id = 'chrome'; Nombre = 'Google Chrome'; Exe = 'chrome.exe'; Url = 'chrome://extensions'; ProgId = 'ChromeHTML*'; Modo = $arribaDerecha; Cargar = $cargar
+       Rutas = "$pf\Google\Chrome\Application\chrome.exe", "$pf86\Google\Chrome\Application\chrome.exe", "$local\Google\Chrome\Application\chrome.exe" },
+    @{ Id = 'edge'; Nombre = 'Microsoft Edge'; Exe = 'msedge.exe'; Url = 'edge://extensions'; ProgId = 'MSEdgeHTM*'
+       Modo = 'Activa "Modo de desarrollador" (columna izquierda, abajo; si no la ves, está en el menú de las tres rayas).'
+       Cargar = 'Pulsa "Cargar desempaquetada" (o "Cargar descomprimida").'
+       Rutas = "$pf86\Microsoft\Edge\Application\msedge.exe", "$pf\Microsoft\Edge\Application\msedge.exe" },
+    @{ Id = 'brave'; Nombre = 'Brave'; Exe = 'brave.exe'; Url = 'brave://extensions'; ProgId = 'BraveHTML*'; Modo = $arribaDerecha; Cargar = $cargar
+       Rutas = "$pf\BraveSoftware\Brave-Browser\Application\brave.exe", "$local\BraveSoftware\Brave-Browser\Application\brave.exe" },
+    @{ Id = 'opera'; Nombre = 'Opera'; Url = 'opera://extensions'; ProgId = 'OperaStable*'; Modo = $arribaDerecha; Cargar = $cargar
+       Rutas = "$local\Programs\Opera\opera.exe", "$local\Programs\Opera\launcher.exe", "$pf\Opera\opera.exe", "$pf\Opera\launcher.exe" },
+    @{ Id = 'operagx'; Nombre = 'Opera GX'; Url = 'opera://extensions'; ProgId = 'Opera*GX*'; Modo = $arribaDerecha; Cargar = $cargar
+       Rutas = "$local\Programs\Opera GX\opera.exe", "$local\Programs\Opera GX\launcher.exe", "$pf\Opera GX\opera.exe", "$pf\Opera GX\launcher.exe" }
   )
-  foreach ($o in $opciones) {
-    foreach ($raiz in 'HKCU', 'HKLM') {
-      try {
-        $ruta = (Get-Item "${raiz}:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\$($o.Exe)" -ErrorAction Stop).GetValue('')
-        if ($ruta -and (Test-Path $ruta)) { return @{ Nombre = $o.Nombre; Ruta = $ruta; Url = $o.Url } }
-      } catch { }
+  foreach ($n in $todos) {
+    $rutas = @()
+    if ($n.Exe) {
+      foreach ($raiz in 'HKCU', 'HKLM') {
+        try { $rutas += (Get-Item "${raiz}:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\$($n.Exe)" -ErrorAction Stop).GetValue('') } catch { }
+      }
     }
+    $ruta = $rutas + $n.Rutas | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+    if ($ruta) { $n.Ruta = $ruta; $n }
   }
-  return $null
 }
 
-# Chrome ignora las direcciones chrome:// que le pasa otro programa, así que se abre una ventana
+# Muestra la lista y devuelve el elegido. Entrar elige el navegador predeterminado.
+function Select-Navegador([object[]]$lista, [string]$pedido, [bool]$preguntar) {
+  if ($pedido) {
+    $n = $lista | Where-Object { $_.Id -eq $pedido } | Select-Object -First 1
+    if (-not $n) { throw "No encontré '$pedido' en este equipo. Opciones aquí: $(($lista | ForEach-Object { $_.Id }) -join ', ')." }
+    return $n
+  }
+  if (-not $lista) { return $null }
+  $progId = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice' -ErrorAction SilentlyContinue).ProgId
+  $defecto = 0
+  for ($i = 0; $i -lt $lista.Count; $i++) { if ($progId -like $lista[$i].ProgId) { $defecto = $i } }
+
+  Write-Host ''
+  Write-Host '¿En qué navegador usas la DIAN?' -ForegroundColor Yellow
+  for ($i = 0; $i -lt $lista.Count; $i++) {
+    $marca = if ($progId -like $lista[$i].ProgId) { '  (predeterminado)' } else { '' }
+    Write-Host "  $($i + 1). $($lista[$i].Nombre)$marca"
+  }
+  Write-Host '  Firefox todavía no es compatible.' -ForegroundColor DarkGray
+  if (-not $preguntar) { return $lista[$defecto] }
+  while ($true) {
+    $r = (Read-Host "Escribe el número y pulsa Entrar (solo Entrar = $($lista[$defecto].Nombre))").Trim()
+    if (-not $r) { return $lista[$defecto] }
+    if ($r -match '^\d$' -and [int]$r -ge 1 -and [int]$r -le $lista.Count) { return $lista[[int]$r - 1] }
+    Write-Host "Escribe un número del 1 al $($lista.Count)."
+  }
+}
+
+# Los navegadores ignoran las direcciones chrome:// que les pasa otro programa, así que se abre una ventana
 # en blanco y se pega la dirección en su barra. Solo escribe si la ventana de delante es esa
 # ventana en blanco: nunca sobre una página que ya tuvieras abierta.
 function Open-PaginaExtensiones($nav, [string[]]$Extra = @()) {
@@ -37,6 +82,7 @@ function Open-PaginaExtensiones($nav, [string[]]$Extra = @()) {
     Add-Type -AssemblyName System.Windows.Forms
     Add-Type -Namespace Radian -Name Ventana -MemberDefinition @'
 [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr h, int cmd);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(System.IntPtr h, System.Text.StringBuilder s, int max);
 '@
     $enBlanco = {
@@ -50,6 +96,8 @@ function Open-PaginaExtensiones($nav, [string[]]$Extra = @()) {
       if ((Get-Date) -gt $fin) { return $false }
       Start-Sleep -Milliseconds 250
     }
+    # Maximizada, para que no esconda botones (Edge oculta el interruptor en ventanas estrechas)
+    [void][Radian.Ventana]::ShowWindow([Radian.Ventana]::GetForegroundWindow(), 3)
     Start-Sleep -Milliseconds 900
     Set-Clipboard -Value $nav.Url
     foreach ($teclas in '^l', '^v', '{ENTER}') {
@@ -73,6 +121,12 @@ try {
   }
   $version = (Get-Content (Join-Path $Origen 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version
 
+  $nav = $null
+  if (-not $SinNavegador) {
+    $nav = Select-Navegador @(Get-Navegadores) $Navegador (-not $SinPausa)
+    if ($nav) { Write-Host "Elegido: $($nav.Nombre)" -ForegroundColor Green }
+  }
+
   # 1. Copiar archivos (si ya había una instalación, se reemplaza)
   $yaEstaba = Test-Path (Join-Path $Carpeta 'manifest.json')
   if (Test-Path $Carpeta) { Remove-Item $Carpeta -Recurse -Force }
@@ -92,10 +146,13 @@ try {
   Set-ItemProperty $reg UninstallString "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $Destino 'Desinstalar.ps1')`""
   Set-ItemProperty $reg NoModify 1 -Type DWord
   Set-ItemProperty $reg NoRepair 1 -Type DWord
+  if ($nav) {   # para que el desinstalador abra el mismo navegador
+    Set-ItemProperty $reg NavegadorNombre $nav.Nombre
+    Set-ItemProperty $reg NavegadorRuta $nav.Ruta
+    Set-ItemProperty $reg NavegadorUrl $nav.Url
+  }
 
   # 3. Abrir la página de extensiones y dejar la ruta en el portapapeles
-  $nav = $null
-  if (-not $SinNavegador) { $nav = Get-NavegadorInstalado }
   $abierta = $false
   if ($nav) {
     Write-Host ''
@@ -108,26 +165,44 @@ try {
   if ($nav -and -not $abierta) {
     Write-Host "No pude abrir la página sola: escribe $($nav.Url) en la barra de direcciones." -ForegroundColor Yellow
   } elseif (-not $nav -and -not $SinNavegador) {
-    Write-Host 'No encontré Chrome, Brave ni Edge: abre a mano la página de extensiones de tu navegador.' -ForegroundColor Yellow
+    Write-Host 'No encontré Chrome, Edge, Brave, Opera ni Opera GX. Firefox todavía no es compatible.' -ForegroundColor Yellow
   }
   if ($yaEstaba) {
     Write-Host 'Ya estaba instalada: en la tarjeta "Descarga RADIAN DIAN" pulsa la flecha circular (recargar).' -ForegroundColor Yellow
     Write-Host 'Si no ves la tarjeta, sigue los 3 pasos de abajo.'
   }
-  Write-Host 'Tu parte (Chrome no deja que un programa la haga):' -ForegroundColor Yellow
-  Write-Host '  1. Activa "Modo de desarrollador" (arriba a la derecha).'
-  Write-Host '  2. Pulsa "Cargar descomprimida" (o "Cargar extensión sin empaquetar").'
+  $nombre = if ($nav) { $nav.Nombre } else { 'tu navegador' }
+  $modo = if ($nav) { $nav.Modo } else { 'Activa "Modo de desarrollador".' }
+  $cargar = if ($nav) { $nav.Cargar } else { 'Pulsa "Cargar descomprimida".' }
+  Write-Host "Tu parte en $nombre (no deja que un programa la haga):" -ForegroundColor Yellow
+  Write-Host "  1. $modo Si ya está activado, pasa al 2."
+  Write-Host "  2. $cargar"
   Write-Host '  3. En la ventana, pulsa Ctrl+V en el campo de la carpeta y "Seleccionar carpeta".'
   Write-Host ''
   Write-Host "La ruta ya está en el portapapeles: $Carpeta"
   Write-Host ''
   Write-Host 'Para quitarla: Configuración > Aplicaciones > "Descarga RADIAN DIAN", o ejecuta Desinstalar.bat.'
   Write-Host 'Para actualizar: ejecuta Actualizar.bat (en la misma carpeta de instalación).'
+  Write-Host 'Para usarla en otro navegador: ejecuta Instalar.bat otra vez y elige ese.'
 
-  # 4. Cuando la persona termine, abrir la DIAN
+  # 4. Guía con flecha mientras la persona hace sus pasos y, al terminar, abrir la DIAN
   if ($nav -and -not $SinPausa) {
-    Write-Host ''
-    Read-Host 'Cuando la extensión aparezca en la lista, pulsa Entrar y abro la DIAN' | Out-Null
+    $resultado = ''
+    $guia = Join-Path $PSScriptRoot 'Guia.ps1'
+    if (Test-Path $guia) {
+      Write-Host ''
+      Write-Host "Sigue la flecha en $($nav.Nombre). Para quitarla, pulsa Entrar en esta ventana." -ForegroundColor Green
+      try { . $guia; $resultado = Show-GuiaExtension $nav $Carpeta } catch { Write-Host 'No pude mostrar la flecha; sigue los pasos de arriba.' }
+    }
+    if ($resultado -eq 'ya') {
+      Write-Host ''
+      Write-Host 'Ya aparece cargada en este navegador. Si la tarjeta es de otra carpeta, pulsa "Quitar" y cárgala de nuevo' -ForegroundColor Yellow
+      Write-Host 'con los pasos de arriba; si no, pulsa la flecha circular (recargar).'
+    }
+    if ($resultado -ne 'listo') {
+      Write-Host ''
+      Read-Host "Cuando la extensión aparezca en la lista, pulsa Entrar y abro la DIAN en $($nav.Nombre)" | Out-Null
+    }
     Start-Process $nav.Ruta 'https://catalogo-vpfe.dian.gov.co/Document/Received'
     $SinPausa = $true
   }

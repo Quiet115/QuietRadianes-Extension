@@ -1,6 +1,6 @@
 # Descarga RADIAN para la DIAN (extensión no oficial)
 
-Extensión para Chrome, Edge y Brave que descarga en serie los ZIP (PDF + XML) de los **documentos recibidos** en el catálogo de facturación electrónica de la DIAN, a partir de una lista de CUFE/CUDE.
+Extensión para Chrome, Edge, Brave, Opera y Opera GX que descarga en serie los ZIP (PDF + XML) de los **documentos recibidos** en el catálogo de facturación electrónica de la DIAN, a partir de una lista de CUFE/CUDE.
 
 > **Proyecto independiente.** No está afiliado, avalado ni patrocinado por la DIAN ni por Cloudflare. Funciona solo con **tu propia sesión** y tus propios documentos. Úsala respetando los términos de uso de la DIAN.
 
@@ -18,7 +18,7 @@ La DIAN protege cada descarga con una verificación de Cloudflare. En un navegad
 
 ## Requisitos
 
-- Chrome, Edge o Brave en Windows, macOS o Linux.
+- Chrome, Edge, Brave, Opera u Opera GX. El instalador es para Windows; en macOS o Linux se carga a mano. Firefox todavía no es compatible.
 - Una cuenta de la DIAN con acceso a **Documentos recibidos** (persona natural o empresa).
 - Tu lista de CUFE, por ejemplo la columna **CUFE/CUDE** del Excel que exporta la propia DIAN en Histórico → Documentos recibidos.
 
@@ -29,10 +29,11 @@ Chrome no deja instalar extensiones de fuera de su tienda sin que la persona dé
 **Con el instalador (Windows, recomendado)**
 
 1. En GitHub, botón verde **Code → Download ZIP**. Descomprime el ZIP completo.
-2. Haz doble clic en **`Instalar.bat`**. No pide permisos de administrador.
-3. Copia la extensión a `%LOCALAPPDATA%\DescargaRadian\extension`, la registra en **Configuración → Aplicaciones**, abre la página de extensiones de Chrome (o Brave o Edge) y deja esa ruta en el portapapeles. Para abrir la página, abre una ventana nueva y escribe la dirección en la barra: no toques el teclado esos segundos.
-4. En esa página: activa **Modo de desarrollador** (arriba a la derecha), pulsa **Cargar descomprimida** (o **Cargar extensión sin empaquetar**), pega la ruta con **Ctrl+V** y pulsa **Seleccionar carpeta**. Vuelve a la ventana del instalador, pulsa Entrar y te abre la DIAN.
-5. Listo: aparece "Descarga RADIAN DIAN". Si quieres, fíjala con el ícono del rompecabezas.
+2. Haz doble clic en **`Instalar.bat`** (no pide permisos de administrador) y **elige tu navegador** en la lista. Entrar elige el predeterminado.
+3. El instalador copia la extensión a `%LOCALAPPDATA%\DescargaRadian\extension`, la registra en **Configuración → Aplicaciones** y abre la página de extensiones. No toques el teclado esos segundos.
+4. Sigue la **flecha naranja**, que señala cada paso: activar el modo desarrollador (si ya está activado, se lo salta), pulsar **Cargar descomprimida** y pegar la ruta con **Ctrl+V** antes de **Seleccionar carpeta**. Cuando detecta la extensión, abre la DIAN.
+
+La flecha solo mira la ventana del navegador para saber dónde está cada botón: no hace clic ni escribe. Para quitarla, pulsa Entrar en la ventana del instalador. Para usar la extensión en otro navegador, ejecuta `Instalar.bat` otra vez.
 
 Puedes borrar el ZIP y la carpeta descomprimida: la extensión vive en la carpeta que creó el instalador.
 
@@ -71,9 +72,10 @@ Otros botones: **Solo este** (un documento), **Anterior**, **Saltar**, **Nueva l
 Esta instalación **no se actualiza sola**, pero te avisa:
 
 - Una vez al día, al abrir la página de Documentos recibidos, la extensión pregunta a GitHub cuál es la última versión publicada. Si hay una nueva, aparece un aviso azul en el panel y una notificación de Windows. Se puede apagar en **Resumen → Avisarme si hay una versión nueva**.
-- Para instalarla, ejecuta **`Actualizar.bat`** (está en `%LOCALAPPDATA%\DescargaRadian`). Muestra la versión nueva, te pide confirmar, la descarga de este repositorio, comprueba que sea esta extensión y reemplaza los archivos. La versión anterior queda en `extension.anterior`.
-- Después abre la DIAN y pulsa **Aplicar ahora** en el panel (recarga la extensión). Si prefieres hacerlo a mano: flecha circular en la tarjeta de la extensión, y F5 en la página de la DIAN.
-- Sin internet: `Actualizar.ps1 -ZipLocal C:\ruta\archivo.zip` actualiza desde un ZIP ya descargado.
+- Para instalarla, ejecuta **`Actualizar.bat`** (está en `%LOCALAPPDATA%\DescargaRadian`). Te pide confirmar, descarga la versión de este repositorio, comprueba que sea esta extensión, reemplaza los archivos y abre la DIAN. La versión anterior queda en `extension.anterior`.
+- La extensión **se recarga sola** al abrir Documentos recibidos (o al reiniciar el navegador). Si no lo hace, usa el botón **Aplicar ahora** del panel.
+- En un equipo donde **todavía no está instalada**, `Actualizar.bat` la descarga y la instala. Bastan `Actualizar.bat` y `Actualizar.ps1`.
+- Sin internet: `Actualizar.ps1 -ZipLocal C:\ruta\archivo.zip` usa un ZIP ya descargado.
 
 Si instalaste a mano, descarga el ZIP nuevo, reemplaza el contenido de tu carpeta y recarga la extensión.
 

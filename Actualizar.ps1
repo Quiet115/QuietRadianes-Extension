@@ -1,10 +1,12 @@
 ﻿# Actualizador de Descarga RADIAN DIAN: baja la última versión publicada en GitHub y reemplaza
 # los archivos de la carpeta de instalación. Después, la extensión te ofrece "Aplicar ahora"
-# la próxima vez que abras la DIAN (o la recargas a mano en la página de extensiones).
+# se recarga sola la próxima vez que abras la DIAN (o al reiniciar el navegador).
+# Si en este equipo todavía no está instalada, la descarga y la instala.
 param(
   [string]$Destino = (Join-Path $env:LOCALAPPDATA 'DescargaRadian'),
   [string]$ZipLocal,   # opcional: actualizar desde un ZIP ya descargado (sin internet)
   [switch]$Si,
+  [switch]$SinNavegador,
   [switch]$SinPausa
 )
 $ErrorActionPreference = 'Stop'
@@ -23,8 +25,9 @@ try {
   Write-Host ''
   Write-Host '== Descarga RADIAN DIAN: actualización ==' -ForegroundColor Green
   $manifiestoActual = Join-Path $Carpeta 'manifest.json'
-  if (-not (Test-Path $manifiestoActual)) { throw 'No encuentro la extensión instalada. Ejecuta primero Instalar.bat.' }
-  $actual = [version](Get-Content $manifiestoActual -Raw -Encoding UTF8 | ConvertFrom-Json).version
+  $instalada = Test-Path $manifiestoActual
+  $actual = if ($instalada) { [version](Get-Content $manifiestoActual -Raw -Encoding UTF8 | ConvertFrom-Json).version } else { [version]'0.0' }
+  if (-not $instalada) { Write-Host 'En este equipo todavía no está instalada: la descargo y la instalo.' -ForegroundColor Yellow }
   New-Item -ItemType Directory -Path $trabajo -Force | Out-Null
 
   $zip = $null
@@ -38,14 +41,25 @@ try {
     try {
       $rel = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest" -Headers $cabecera
     } catch {
+      # Sin internet y sin instalar: sirve la carpeta completa si vino junto a este archivo.
+      $local = Join-Path $PSScriptRoot 'Instalar.ps1'
+      if (-not $instalada -and (Test-Path $local) -and (Test-Path (Join-Path $PSScriptRoot 'extension-chrome\manifest.json'))) {
+        Write-Host 'No pude consultar GitHub: instalo la versión que viene en esta carpeta.'
+        & $local -Destino $Destino -SinNavegador:$SinNavegador -SinPausa:$SinPausa
+        $script:yaEnPantalla = $true
+        return
+      }
       throw 'No pude consultar GitHub (sin internet o todavía no hay versiones publicadas).'
     }
     if ($rel.tag_name -notmatch '^v?\d+(\.\d+){1,3}$') { throw "Etiqueta de versión no válida: $($rel.tag_name)" }
     $tag = $rel.tag_name
     if ([version]($tag -replace '^v', '') -le $actual) { Write-Host "Ya tienes la última versión ($actual)."; return }
     $url = "https://github.com/$Repo/archive/refs/tags/$tag.zip"
-    Write-Host "Hay una versión nueva: $tag (tienes la $actual)."
-    if (-not (Confirmar "Se descargará de $url y reemplazará los archivos instalados. ¿Continuar? (S/N)")) {
+    $pregunta = if ($instalada) {
+      Write-Host "Hay una versión nueva: $tag (tienes la $actual)."
+      "Se descargará de $url y reemplazará los archivos instalados. ¿Continuar? (S/N)"
+    } else { "Se descargará de $url y se instalará en este equipo. ¿Continuar? (S/N)" }
+    if (-not (Confirmar $pregunta)) {
       Write-Host 'Cancelado, no se cambió nada.'; return
     }
     $zip = Join-Path $trabajo 'nueva.zip'
@@ -61,6 +75,13 @@ try {
   if ($datos.name -ne $NombreExtension) { throw 'El ZIP no parece ser esta extensión; no se cambió nada.' }
   $nueva = [version]$datos.version
   if ($nueva -le $actual) { Write-Host "El ZIP trae la versión $nueva y ya tienes la $actual. No se cambió nada."; return }
+  if (-not $instalada) {
+    $instalador = Join-Path $man.Directory.Parent.FullName 'Instalar.ps1'
+    if (-not (Test-Path $instalador)) { throw 'El ZIP no trae el instalador.' }
+    & $instalador -Destino $Destino -SinNavegador:$SinNavegador -SinPausa:$SinPausa
+    $script:yaEnPantalla = $true   # el instalador ya hizo su propia pausa
+    return
+  }
   if ($ZipLocal -and -not (Confirmar "El ZIP trae la versión $nueva (tienes la $actual). ¿Reemplazar los archivos instalados? (S/N)")) {
     Write-Host 'Cancelado, no se cambió nada.'; return
   }
@@ -88,8 +109,15 @@ try {
 
   Write-Host ''
   Write-Host "Listo: versión $nueva instalada (la anterior quedó en $respaldo)." -ForegroundColor Green
-  Write-Host 'Para estrenarla: abre la DIAN y pulsa "Aplicar ahora" en el panel, o recarga la extensión'
-  Write-Host 'en la página de extensiones del navegador (flecha circular). Luego F5 en la página de la DIAN.'
+  Write-Host 'No tienes que hacer nada más: la extensión se recarga sola cuando abras la DIAN'
+  Write-Host '(o al cerrar y volver a abrir el navegador).'
+
+  # Abrir la DIAN en el navegador elegido al instalar, para que se aplique ya
+  $guardado = Get-ItemProperty $reg -ErrorAction SilentlyContinue
+  if (-not $SinNavegador -and $guardado.NavegadorRuta -and (Test-Path $guardado.NavegadorRuta)) {
+    Write-Host "Abriendo la DIAN en $($guardado.NavegadorNombre)..."
+    Start-Process $guardado.NavegadorRuta 'https://catalogo-vpfe.dian.gov.co/Document/Received'
+  }
 }
 } catch {
   Write-Host ''
@@ -98,5 +126,5 @@ try {
 } finally {
   if (Test-Path $trabajo) { Remove-Item $trabajo -Recurse -Force -ErrorAction SilentlyContinue }
 }
-if (-not $SinPausa) { Write-Host ''; Read-Host 'Pulsa Entrar para cerrar' | Out-Null }
+if (-not $SinPausa -and -not $yaEnPantalla) { Write-Host ''; Read-Host 'Pulsa Entrar para cerrar' | Out-Null }
 if ($fallo) { exit 1 }
