@@ -11,6 +11,7 @@
   const ESPERA_ANTES_DE_ALARMA_MS = 8000; // si la verificación tarda más, Cloudflare está pidiendo la casilla
   const ESPERA_MAXIMA_VERIFICACION_MS = 15 * 60 * 1000;
   const MAX_NO_ENCONTRADOS_SEGUIDOS = 3; // más seguidos suele ser sesión cerrada
+  const ESPERA_BUSQUEDA_MS = 45_000; // cuánto esperar la respuesta de la DIAN antes de reintentar
   const ESPERA_ARCHIVO_MS = 60_000; // cuánto esperar a que aparezca el ZIP
   const ESPERA_ENTRE_INTENTOS_MS = 5000;
   const MAX_SIN_ARCHIVO_SEGUIDOS = 3; // más seguidos: la DIAN o el navegador están fallando
@@ -254,6 +255,53 @@
     return guardar();
   }
 
+  // Escribe el CUFE, pulsa Buscar y espera; si la DIAN no contesta, lo intenta otra vez.
+  // Devuelve 'ok', 'sin-respuesta' o 'sin-campo'.
+  async function buscarEnDian(cufe) {
+    for (let vez = 1; vez <= 2; vez++) {
+      if (vez === 2) {
+        avisar('La DIAN no respondió. Reintento la búsqueda…', 'error');
+        await dormir(ESPERA_ENTRE_INTENTOS_MS);
+      }
+      if (pedirPausa) break;
+      // El campo y el botón se localizan cada vez: la página puede cambiarlos por otros.
+      const campo = document.getElementById('DocumentKey');
+      const buscar = document.querySelector('.btn-search');
+      if (!campo || !buscar) return 'sin-campo';
+      if (buscar.disabled && vez === 2) break; // sigue atascado: pulsarlo no sirve
+
+      avisar('Buscando en la DIAN…');
+      campo.value = cufe;
+      campo.dispatchEvent(new Event('input', { bubbles: true }));
+      campo.dispatchEvent(new Event('change', { bubbles: true }));
+      buscar.click();
+      await dormir(400);
+      const libre = () => document.querySelector('.btn-search')?.disabled === false;
+      if ((await esperar(libre, ESPERA_BUSQUEDA_MS)) || buscarFila(cufe)) {
+        await dormir(300);
+        return 'ok';
+      }
+    }
+    return 'sin-respuesta';
+  }
+
+  // Ni reintentando: se recarga la página y se sigue solo (una vez por documento).
+  async function sinRespuesta(cufe, motivo) {
+    if (pedirPausa) return 'detener';
+    if (corriendo && estado.recargado !== cufe) {
+      estado.recargado = cufe;
+      estado.seguir = Date.now();
+      await guardar();
+      avisar('La DIAN no respondió. Recargo la página y sigo solo…', 'error');
+      location.reload();
+    } else {
+      avisar(motivo === 'sin-campo'
+        ? 'No encuentro el campo "Código único". Recarga la página de Documentos recibidos.'
+        : 'La DIAN no respondió a la búsqueda. Recarga la página (F5) y pulsa "Descargar todos".', 'error');
+    }
+    return 'detener';
+  }
+
   // Procesa el documento actual. Devuelve 'ok', 'no-encontrado', 'sin-boton', 'sin-archivo' o 'detener'.
   async function procesar() {
     const cufe = estado.cufes[estado.idx];
@@ -269,36 +317,19 @@
           return 'ok';
         }
       }
-      const campo = document.getElementById('DocumentKey');
-      const buscar = document.querySelector('.btn-search');
-      if (!campo || !buscar) {
-        avisar('No encuentro el campo "Código único". Recarga la página de Documentos recibidos.', 'error');
-        return 'detener';
-      }
+      let respuesta = await buscarEnDian(cufe);
+      if (respuesta !== 'ok') return sinRespuesta(cufe, respuesta);
 
-      avisar('Buscando en la DIAN…');
-      campo.value = cufe;
-      campo.dispatchEvent(new Event('input', { bubbles: true }));
-      campo.dispatchEvent(new Event('change', { bubbles: true }));
-      buscar.click();
-      await dormir(400);
-      if (!(await esperar(() => !buscar.disabled, 90_000))) {
+      let fila = buscarFila(cufe);
+      if (!fila) {
+        // Puede ser un tropiezo de la DIAN: se busca otra vez antes de darlo por perdido.
+        avisar('No apareció. Busco otra vez…');
+        await dormir(ESPERA_ENTRE_INTENTOS_MS);
         if (pedirPausa) return 'detener';
-        if (corriendo && estado.recargado !== cufe) {
-          // Una sola vez por documento: recargar la página y seguir solo donde iba.
-          estado.recargado = cufe;
-          estado.seguir = Date.now();
-          await guardar();
-          avisar('La DIAN no respondió. Recargo la página y sigo solo…', 'error');
-          location.reload();
-        } else {
-          avisar('La DIAN no respondió a la búsqueda. Recarga la página (F5) y pulsa "Descargar todos".', 'error');
-        }
-        return 'detener';
+        respuesta = await buscarEnDian(cufe);
+        if (respuesta !== 'ok') return sinRespuesta(cufe, respuesta);
+        fila = buscarFila(cufe);
       }
-      await dormir(300);
-
-      const fila = buscarFila(cufe);
       if (!fila) {
         estado.resultados[cufe] = 'no-encontrado';
         avanzar();
@@ -445,6 +476,7 @@
       pedirPausa = true;
       pintar();
     } else if (!ocupado) {
+      estado.recargado = null; // cada vez que la persona arranca, vuelve a haber reintentos
       descargarTodos();
     }
   });
