@@ -39,7 +39,8 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]
   $proceso = [IO.Path]::GetFileNameWithoutExtension($nav.Ruta)
   if ($proceso -eq 'launcher') { $proceso = 'opera' }
   $rxModo = '(?i)^(developer mode|modo (de |para )?(desarrollador(es)?|programador))$'
-  $rxCargar = '(?i)^(load unpacked|cargar (extensi.n )?(descomprimida|desempaquetada|sin empaquetar)( extension)?)$'
+  # Edge en español dice "Cargar desempaquetado"; Chrome, "Cargar descomprimida".
+  $rxCargar = '(?i)^(load unpacked|cargar (extensi.n )?(descomprimid[oa]|desempaquetad[oa]|sin empaquetar)( extensi.n)?)$'
 
   # Con las animaciones de Windows apagadas, la flecha se queda quieta.
   $animar = $true
@@ -163,6 +164,18 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]
     $p.X = $rect.X + [int]($rect.Width / 2)
     $p.Y = $rect.Y + [int]($rect.Height / 2)
     [Radian.Guia]::GetAncestor([Radian.Guia]::WindowFromPoint($p), 2) -eq $ventana
+  }
+  # ¿El modo de desarrollador ya está activado? Se lee del propio interruptor, en cualquier idioma del botón.
+  function Test-ModoActivado($elementos) {
+    foreach ($el in $elementos) {
+      try {
+        $p = $null
+        if ($el.Current.Name -match $rxModo -and $el.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$p)) {
+          return $p.Current.ToggleState -eq 'On'
+        }
+      } catch { }
+    }
+    $false
   }
   # La ventana de extensiones del navegador, aunque no sea la que está delante.
   function Find-Pagina {
@@ -311,16 +324,21 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]
           $primera = $false
           $boton = Find-Elemento $elementos $rxCargar
           $interruptor = Find-Elemento $elementos $rxModo
-          if ($boton) {
-            Add-Nota 'botón Cargar localizado'
+          # Con el modo ya activado nunca se pide pulsar el interruptor: se apagaría.
+          $activado = Test-ModoActivado $elementos
+          if ($boton -or $activado) {
+            Add-Nota $(if ($boton) { 'botón Cargar localizado' } else { 'modo activado; no reconozco el botón Cargar' })
             $estado.paso = 'cargar'
             $icono = Find-CarpetaEnPantalla
             if ($icono) {
               Add-Nota 'flecha en la carpeta para arrastrarla'
               $zona = [System.Windows.Forms.Screen]::FromHandle($VentanaCarpeta).WorkingArea
               Set-Senal $icono $zona 'Arrastra esta carpeta al navegador' 'Suéltala sobre la página de extensiones.' $false
-            } elseif (-not $detras -or (Test-AlaVista (Get-Rect $boton) $frente)) {
+            } elseif ($boton -and (-not $detras -or (Test-AlaVista (Get-Rect $boton) $frente))) {
               Set-Senal (Get-Rect $boton) $ventana 'Arrastra aquí la carpeta "extension"' "O pulsa `"$($boton.Name)`" y pega con Ctrl + V." $false
+            } elseif (-not $boton) {
+              $medio = New-Object System.Drawing.Rectangle(($ventana.X + [int]($ventana.Width * 0.5)), ($ventana.Y + [int]($ventana.Height * 0.4)), 10, 10)
+              Set-Senal $medio $ventana 'Arrastra aquí la carpeta "extension"' 'Suéltala sobre esta página.' $false
             } else { Hide-Senal }
           } elseif ($interruptor) {
             Add-Nota 'interruptor de desarrollador localizado'

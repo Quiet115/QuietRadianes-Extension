@@ -34,7 +34,7 @@ function Get-Navegadores {
        Rutas = "$pf\Google\Chrome\Application\chrome.exe", "$pf86\Google\Chrome\Application\chrome.exe", "$local\Google\Chrome\Application\chrome.exe" },
     @{ Id = 'edge'; Nombre = 'Microsoft Edge'; Exe = 'msedge.exe'; Url = 'edge://extensions'; ProgId = 'MSEdgeHTM*'
        Modo = 'Activa "Modo de desarrollador" (columna izquierda, abajo; si no la ves, está en el menú de las tres rayas).'
-       Cargar = 'Pulsa "Cargar desempaquetada" (o "Cargar descomprimida").'
+       Cargar = 'Pulsa "Cargar desempaquetado" (o "Cargar descomprimida").'
        Rutas = "$pf86\Microsoft\Edge\Application\msedge.exe", "$pf\Microsoft\Edge\Application\msedge.exe" },
     @{ Id = 'brave'; Nombre = 'Brave'; Exe = 'brave.exe'; Url = 'brave://extensions'; ProgId = 'BraveHTML*'; Modo = $arribaDerecha; Cargar = $cargar
        Rutas = "$pf\BraveSoftware\Brave-Browser\Application\brave.exe", "$local\BraveSoftware\Brave-Browser\Application\brave.exe" },
@@ -131,9 +131,10 @@ function Open-PaginaExtensiones($nav, [string[]]$Extra = @()) {
   }
 }
 
-# Abre la carpeta que CONTIENE 'extension', con ella marcada, en una ventana pequeña abajo a la izquierda,
-# lista para arrastrarla a la página. Devuelve esa ventana (para señalarla y cerrarla al terminar).
-function Show-Carpeta([string]$carpeta, [IntPtr]$junto) {
+# Abre la carpeta que CONTIENE 'extension', con ella marcada, en una ventana pequeña abajo, lista para
+# arrastrarla a la página. A la izquierda, salvo en Edge, que tiene ahí el interruptor de desarrollador.
+# Devuelve esa ventana (para señalarla y cerrarla al terminar).
+function Show-Carpeta([string]$carpeta, [IntPtr]$junto, [bool]$derecha) {
   $padre = Split-Path $carpeta -Parent
   $shell = New-Object -ComObject Shell.Application
   Start-Process explorer.exe "/select,`"$carpeta`""
@@ -165,7 +166,8 @@ function Show-Carpeta([string]$carpeta, [IntPtr]$junto) {
     $alto = [int][Math]::Min(400 * $escala, $zona.Height * 0.5)
     $h = [IntPtr][long]$v.HWND
     [void][Radian.Colocar]::ShowWindow($h, 9)   # restaurar, por si salió maximizada
-    [void][Radian.Colocar]::SetWindowPos($h, [IntPtr]::Zero, $zona.X + 16, $zona.Bottom - $alto - 16, $ancho, $alto, 0x0040)
+    $x = if ($derecha) { $zona.Right - $ancho - 16 } else { $zona.X + 16 }
+    [void][Radian.Colocar]::SetWindowPos($h, [IntPtr]::Zero, $x, $zona.Bottom - $alto - 16, $ancho, $alto, 0x0040)
   } catch { Add-Registro "no pude colocar la ventana de la carpeta: $($_.Exception.Message)" }
   $v
 }
@@ -391,7 +393,7 @@ try {
     # La carpeta, abierta y marcada: arrastrarla a la página evita buscarla en la ventana de elegir carpeta.
     $explorador = $null
     if ($nav -and -not $SinPausa) {
-      try { $explorador = Show-Carpeta $Carpeta $ventanaNav } catch { Add-Registro "no pude abrir la carpeta: $($_.Exception.Message)" }
+      try { $explorador = Show-Carpeta $Carpeta $ventanaNav ($nav.Id -eq 'edge') } catch { Add-Registro "no pude abrir la carpeta: $($_.Exception.Message)" }
     }
 
     # Guía con flecha mientras la persona hace sus pasos
