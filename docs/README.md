@@ -90,6 +90,8 @@ Otros botones: **Solo este** (un documento), **Anterior**, **Saltar**, **Nueva l
 | La página se recarga en plena descarga | Marca ese documento como "revisar" | Comprueba si bajó y reintenta |
 | Cierras Chrome a la mitad | Recuerda el avance | Vuelve a abrir la página y pulsa Descargar todos |
 
+**Alarma:** si la descarga se detiene y necesita que la mires (o termina con documentos sin bajar), suena una campanita suave cada 20 segundos, parpadea el título de la pestaña y sale una notificación. Se apaga al hacer clic en la página.
+
 ## Actualizar
 
 Esta instalación **no se actualiza sola**, pero te avisa:

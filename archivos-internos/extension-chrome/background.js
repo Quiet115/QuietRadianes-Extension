@@ -116,12 +116,16 @@ chrome.runtime.onMessage.addListener((msg, sender, responder) => {
     return true; // respuesta asíncrona
   } else if (msg.tipo === 'alarma' && sender.tab) {
     pestana = { tabId: sender.tab.id, windowId: sender.tab.windowId };
+    const revisar = msg.motivo === 'revisar';
+    chrome.notifications.clear(ID_ALARMA); // para que, al repetirse, vuelva a mostrarse y a sonar
     chrome.notifications.create(ID_ALARMA, {
       type: 'basic',
       iconUrl: 'icono128.png',
-      title: 'QuietRadianes-Extensión: verifica Cloudflare',
-      message: 'La DIAN pide marcar la casilla de Cloudflare. Haz clic aquí para ir a la pestaña.',
-      ...(esFirefox ? {} : { requireInteraction: true, silent: true }), // Firefox rechaza estas opciones
+      title: `QuietRadianes-Extensión: ${revisar ? 'revisa la descarga' : 'verifica Cloudflare'}`,
+      message: revisar
+        ? `${msg.texto || 'La descarga se detuvo.'} Haz clic aquí para ir a la pestaña.`
+        : 'La DIAN pide marcar la casilla de Cloudflare. Haz clic aquí para ir a la pestaña.',
+      ...(esFirefox ? {} : { requireInteraction: true, silent: !msg.sonar }), // Firefox rechaza estas opciones
     });
   } else if (msg.tipo === 'resuelto') {
     chrome.notifications.clear(ID_ALARMA);

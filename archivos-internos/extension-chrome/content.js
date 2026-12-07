@@ -159,6 +159,40 @@
     chrome.runtime.sendMessage({ tipo: 'resuelto' }).catch(() => {});
   }
 
+  // ---------- Alarma de "revisa esto" ----------
+  // Suena cuando la descarga se detiene y hace falta una persona; se apaga al tocar la página.
+  let revision = null;
+  const audioListo = () => audio?.state === 'running';
+  const avisarRevision = () =>
+    // Si la página no puede sonar (por ejemplo, tras recargarse sola), suena la notificación de Windows.
+    chrome.runtime.sendMessage({ tipo: 'alarma', motivo: 'revisar', texto: estadoTxt.textContent, sonar: !audioListo() }).catch(() => {});
+
+  function revisarOn() {
+    revisarOff();
+    panel.classList.add('alerta');
+    let vueltas = 0;
+    revision = setInterval(() => {
+      vueltas++;
+      document.title = vueltas % 2 ? '⚠ REVISA LA DESCARGA' : tituloOriginal;
+      if (vueltas % (REPETIR_SONIDO_MS / 1000) === 0) {
+        if (audioListo()) sonarCampanita();
+        else avisarRevision();
+      }
+    }, 1000);
+    sonarCampanita();
+    avisarRevision();
+    for (const tipo of ['pointerdown', 'keydown']) document.addEventListener(tipo, revisarOff, true);
+  }
+  function revisarOff() {
+    if (!revision) return;
+    clearInterval(revision);
+    revision = null;
+    document.title = tituloOriginal;
+    panel.classList.remove('alerta');
+    for (const tipo of ['pointerdown', 'keydown']) document.removeEventListener(tipo, revisarOff, true);
+    chrome.runtime.sendMessage({ tipo: 'resuelto' }).catch(() => {});
+  }
+
   async function esperarVerificacion() {
     if (tokenCloudflare()) return true;
     avisar('Esperando la verificación de Cloudflare…');
@@ -383,13 +417,17 @@
     pintar();
     let noEncontradosSeguidos = 0;
     let sinArchivoSeguidos = 0;
+    let revisar = false;
     try {
       while (estado.idx < estado.cufes.length && !pedirPausa) {
         ocupado = true;
         pintar();
         const r = await procesar();
         ocupado = false;
-        if (r === 'detener') break;
+        if (r === 'detener') {
+          revisar = !pedirPausa && !estado.seguir; // si va a recargarse sola, no hace falta nadie
+          break;
+        }
         noEncontradosSeguidos = r === 'no-encontrado' ? noEncontradosSeguidos + 1 : 0;
         if (noEncontradosSeguidos >= MAX_NO_ENCONTRADOS_SEGUIDOS) {
           await deshacer('no-encontrado', MAX_NO_ENCONTRADOS_SEGUIDOS);
@@ -398,6 +436,7 @@
             'recarga la página, entra de nuevo si hace falta y pulsa "Descargar todos" para seguir.',
             'error'
           );
+          revisar = true;
           break;
         }
         sinArchivoSeguidos = r === 'sin-archivo' ? sinArchivoSeguidos + 1 : 0;
@@ -408,15 +447,20 @@
             'navegador no esté bloqueando las descargas y pulsa "Descargar todos".',
             'error'
           );
+          revisar = true;
           break;
         }
         pintar();
         if (estado.idx < estado.cufes.length && !pedirPausa) await esperar(() => pedirPausa, PAUSA_ENTRE_DESCARGAS_MS);
       }
-      if (estado.idx >= estado.cufes.length) mensajeFinal();
-      else if (pedirPausa) avisar('En pausa. Pulsa "Descargar todos" para seguir.');
+      if (estado.idx >= estado.cufes.length) {
+        mensajeFinal();
+        const c = contar();
+        revisar = c.error + c.revisar + c['no-encontrado'] > 0;
+      } else if (pedirPausa) avisar('En pausa. Pulsa "Descargar todos" para seguir.');
     } catch (e) {
       avisar('Error inesperado: ' + e.message, 'error');
+      revisar = true;
     } finally {
       alarmaOff();
       ocupado = false;
@@ -424,6 +468,7 @@
       pedirPausa = false;
       pintar();
       botonTodos.focus();
+      if (revisar) revisarOn();
     }
   }
 
@@ -624,6 +669,7 @@
       estado.pendiente = null;
       guardar();
       avisar('La página se recargó durante la última descarga. Revisa si bajó; si no, pulsa "Descargar todos" para seguir desde ahí.', 'error');
+      revisarOn();
     }
     // La recargó la propia extensión porque la DIAN no respondía: sigue sola (solo si fue hace un momento).
     const seguir = estado.seguir && Date.now() - estado.seguir < 120_000;
