@@ -3,3 +3,4 @@
 .gitattributes export-ignore
 app export-ignore
 .gitignore export-ignore
+.github export-ignore

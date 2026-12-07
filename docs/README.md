@@ -1,8 +1,25 @@
-# Descarga RADIAN para la DIAN (extensión no oficial)
+# QuietRadianes-Extensión (no oficial, para la DIAN)
 
 Extensión para Chrome, Edge, Brave, Opera y Opera GX que descarga en serie los ZIP (PDF + XML) de los **documentos recibidos** en el catálogo de facturación electrónica de la DIAN, a partir de una lista de CUFE/CUDE.
 
 > **Proyecto independiente.** No está afiliado, avalado ni patrocinado por la DIAN ni por Cloudflare. Funciona solo con **tu propia sesión** y tus propios documentos. Úsala respetando los términos de uso de la DIAN.
+
+## Dónde se instala cada cosa
+
+Son **dos programas que trabajan en pareja**, y normalmente van en equipos distintos:
+
+| Programa | Qué hace | Dónde se instala |
+|---|---|---|
+| **QuietRadianes-Extensión** (este repositorio) | Descarga de la DIAN los radianes: los ZIP con el PDF y el XML de cada factura | En el equipo donde **descargan los radianes** |
+| [**QuietRadianes**](https://github.com/Quiet115/QuietRadianes/releases/latest) | Sube esos radianes a Ingesis (EmpreSis) y envía a la DIAN los eventos 030, 032 y 033 | En el equipo donde **está abierta la aplicación de Ingesis** |
+
+El orden es: descargar con la extensión, copiar los ZIP a la carpeta de radianes del equipo de Ingesis y enviarlos con QuietRadianes. Si un mismo equipo hace las dos cosas, instala los dos.
+
+## ¿Usas otro programa contable?
+
+Para subir radianes, hoy solo funciona con Ingesis (EmpreSis). Se reciben sugerencias para otros programas, pero cada uno necesita adaptación y soporte especializado, así que primero hay que hablarlo conmigo: **[escríbeme aquí](https://github.com/Quiet115/QuietRadianes-Extension/issues/new?template=otro-programa.md)**.
+
+Se necesita una cuenta gratuita de GitHub. El mensaje es público: no pongas facturas, NIT, claves ni capturas con datos de tu empresa.
 
 ## Qué hace
 
@@ -28,14 +45,14 @@ Chrome no deja instalar extensiones de fuera de su tienda sin que la persona dé
 
 **Con la aplicación (Windows, recomendado)**
 
-1. Descarga `DescargaRADIAN.exe` de la [última versión](https://github.com/Quiet115/descarga-radian-dian/releases/latest) y ábrelo. Si Windows muestra *Windows protegió su PC*, pulsa **Más información** y **Ejecutar de todas formas** (sale porque no está firmado).
+1. Descarga `QuietRadianes-Extension.exe` de la [última versión](https://github.com/Quiet115/QuietRadianes-Extension/releases/latest) y ábrelo. Si Windows muestra *Windows protegió su PC*, pulsa **Más información** y **Ejecutar de todas formas** (sale porque no está firmado).
 2. Pulsa **Instalar** (no pide permisos de administrador) y **elige tu navegador** en la lista. Enter elige el predeterminado.
 3. El instalador copia la extensión a `%LOCALAPPDATA%\DescargaRadian\extension`, la registra en **Configuración → Aplicaciones** y abre la página de extensiones. No toques el teclado esos segundos.
 4. Sigue la **flecha naranja**, que señala cada paso: activar el modo desarrollador (si ya está activado, se lo salta), pulsar **Cargar descomprimida** y pegar la ruta con **Ctrl+V** antes de **Seleccionar carpeta**. Cuando detecta la extensión, avisa de que ya está. El inicio de sesión en la DIAN se hace a mano, como siempre; después, el panel aparece en Documentos recibidos.
 
-La flecha solo mira la ventana del navegador para saber dónde está cada botón: no hace clic ni escribe. Si no reconoce la página, deja un cartel fijo con los pasos. Para quitarla, pulsa Enter en la ventana del instalador. Lo ocurrido queda anotado en `instalacion.log` dentro de `%LOCALAPPDATA%\DescargaRadian\interno`, útil si algo falla (no se envía a ningún sitio). Para usar la extensión en otro navegador, abre **Descarga RADIAN** y elige **Instalar en otro navegador**.
+La flecha solo mira la ventana del navegador para saber dónde está cada botón: no hace clic ni escribe. Si no reconoce la página, deja un cartel fijo con los pasos. Para quitarla, pulsa Enter en la ventana del instalador. Lo ocurrido queda anotado en `instalacion.log` dentro de `%LOCALAPPDATA%\DescargaRadian\interno`, útil si algo falla (no se envía a ningún sitio). Para usar la extensión en otro navegador, abre **QuietRadianes-Extensión** y elige **Instalar en otro navegador**.
 
-Puedes borrar la descarga: queda instalada en su carpeta, con el icono **Descarga RADIAN** en el escritorio para actualizar, reparar o desinstalar.
+Puedes borrar la descarga: queda instalada en su carpeta, con el icono **QuietRadianes-Extensión** en el escritorio para actualizar, reparar o desinstalar.
 
 Si el antivirus no deja usar el `.exe`: botón verde **Code → Download ZIP**, descomprime todo y abre `Instalar.bat`. En ese caso se actualiza con `Actualizar.bat` y se quita con `Desinstalar.bat`.
 
@@ -51,7 +68,7 @@ Chrome puede mostrar un aviso de "extensiones en modo de desarrollador" al abrir
 
 1. Entra a la DIAN: `catalogo-vpfe.dian.gov.co` → tu tipo de cuenta → inicia sesión con el enlace que te llega al correo.
 2. Ve a Histórico → **Documentos recibidos**.
-3. Abajo a la izquierda aparece el panel **Descarga RADIAN**.
+3. Abajo a la izquierda aparece el panel **QuietRadianes-Extensión**.
 4. Pega la lista de CUFE (una por línea; sirve la columna completa del Excel, con título incluido) y pulsa **Cargar lista**.
 5. Pulsa **▶ Descargar todos**. Con **⏸ Pausar** se detiene al terminar el documento en curso.
 6. La primera vez, Chrome puede preguntar si el sitio puede **descargar varios archivos**: responde Permitir.
@@ -74,7 +91,7 @@ Otros botones: **Solo este** (un documento), **Anterior**, **Saltar**, **Nueva l
 Esta instalación **no se actualiza sola**, pero te avisa:
 
 - Una vez al día, al abrir la página de Documentos recibidos, la extensión pregunta a GitHub cuál es la última versión publicada. Si hay una nueva, aparece un aviso azul en el panel y una notificación de Windows. Se puede apagar en **Resumen → Avisarme si hay una versión nueva**.
-- Para instalarla, abre **Descarga RADIAN** y pulsa **Actualizar** (con la instalación por ZIP: `Actualizar.bat`). Te pide confirmar, descarga la versión de este repositorio, comprueba que sea esta extensión y reemplaza los archivos. La versión anterior queda en `extension.anterior`.
+- Para instalarla, abre **QuietRadianes-Extensión** y pulsa **Actualizar** (con la instalación por ZIP: `Actualizar.bat`). Te pide confirmar, descarga la versión de este repositorio, comprueba que sea esta extensión y reemplaza los archivos. La versión anterior queda en `extension.anterior`.
 - La extensión **se recarga sola** al abrir Documentos recibidos (o al reiniciar el navegador). Si no lo hace, usa el botón **Aplicar ahora** del panel.
 - En un equipo donde **todavía no está instalada**, `Actualizar.bat` la descarga y la instala. Basta pasar `Actualizar.bat` junto con la carpeta `archivos-internos`.
 - Sin internet: `archivos-internos\Actualizar.ps1 -ZipLocal C:\ruta\archivo.zip` usa un ZIP ya descargado.
@@ -83,7 +100,7 @@ Si instalaste a mano, descarga el ZIP nuevo, reemplaza el contenido de tu carpet
 
 ## Desinstalar
 
-- **Configuración → Aplicaciones → "Descarga RADIAN DIAN (extensión)" → Desinstalar**, o abre **Descarga RADIAN** y pulsa **Desinstalar** (con la instalación por ZIP: `Desinstalar.bat`). Borra la carpeta y la entrada de Aplicaciones, y abre la página de extensiones.
+- **Configuración → Aplicaciones → "QuietRadianes-Extensión" → Desinstalar**, o abre **QuietRadianes-Extensión** y pulsa **Desinstalar** (con la instalación por ZIP: `Desinstalar.bat`). Borra la carpeta y la entrada de Aplicaciones, y abre la página de extensiones.
 - Último paso, en el navegador: en la tarjeta de la extensión pulsa **Quitar**. Chrome no permite que otro programa lo haga por ti. Tu lista de CUFE guardada se va con la extensión.
 - Tus ZIP descargados no se tocan.
 

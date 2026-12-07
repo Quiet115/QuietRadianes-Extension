@@ -1,4 +1,4 @@
-// Descarga RADIAN DIAN: recorre una lista de CUFE en "Documentos recibidos",
+// QuietRadianes-Extensión: recorre una lista de CUFE en "Documentos recibidos",
 // busca cada uno y pulsa el botón de descarga de su fila.
 // No toca la verificación de Cloudflare: espera a que la página tenga su respuesta y,
 // si Cloudflare pide marcar la casilla, se detiene y avisa a la persona.
@@ -44,9 +44,9 @@
   const tokenCloudflare = () => document.querySelector('input[name="cf-turnstile-response"]')?.value;
 
   // ---------- Interfaz ----------
-  const panel = el('section', { id: 'radian-panel', role: 'region', ariaLabel: 'Descarga RADIAN' });
+  const panel = el('section', { id: 'radian-panel', role: 'region', ariaLabel: 'QuietRadianes-Extensión' });
   const botonMini = el('button', { type: 'button', title: 'Minimizar o mostrar el panel' });
-  const titulo = el('h2', {}, el('span', { textContent: 'Descarga RADIAN' }), botonMini);
+  const titulo = el('h2', {}, el('span', { textContent: 'QuietRadianes-Extensión' }), botonMini);
   const cuerpo = el('div', { className: 'cuerpo' });
 
   const zonaLista = el('div');
@@ -482,7 +482,7 @@
     } else if (info.nueva) {
       avisoActualizacion.append(
         el('div', { textContent: `Hay una versión nueva: ${info.nueva} (tienes la ${info.actual}). ` }),
-        el('div', { textContent: 'Abre "Descarga RADIAN" en el escritorio y pulsa Actualizar (o ejecuta Actualizar.bat). Más en ' }, el('a', {
+        el('div', { textContent: 'Abre "QuietRadianes-Extensión" en el escritorio y pulsa Actualizar (o ejecuta Actualizar.bat). Más en ' }, el('a', {
           href: info.url, target: '_blank', rel: 'noopener noreferrer', textContent: 'la página de versiones',
         }), '.')
       );

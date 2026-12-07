@@ -1,8 +1,8 @@
-// Segundo plano de Descarga RADIAN DIAN:
+// Segundo plano de QuietRadianes-Extensión:
 // 1) notificación de Windows cuando Cloudflare pide verificar (silenciosa: el sonido lo pone el panel);
 // 2) aviso de versiones nuevas en GitHub (solo si se instaló sin tienda y la persona no lo apagó).
 
-const REPO = 'Quiet115/descarga-radian-dian'; // usuario/repositorio de GitHub donde se publican las versiones
+const REPO = 'Quiet115/QuietRadianes-Extension'; // usuario/repositorio de GitHub donde se publican las versiones
 const ID_ALARMA = 'radian-verificar';
 const ID_ACTUALIZACION = 'radian-actualizacion';
 const CLAVE_ACTUALIZACION = 'radianActualizacion'; // { revisado, version, avisada }
@@ -85,7 +85,7 @@ async function revisarActualizaciones() {
       chrome.notifications.create(ID_ACTUALIZACION, {
         type: 'basic',
         iconUrl: 'icono128.png',
-        title: 'Descarga RADIAN: hay una versión nueva',
+        title: 'QuietRadianes-Extensión: hay una versión nueva',
         message: `Ya está la versión ${guardado.version} (tienes la ${actual}). Haz clic para ver cómo actualizar.`,
       });
     }
@@ -100,7 +100,7 @@ chrome.runtime.onMessage.addListener((msg, sender, responder) => {
     chrome.notifications.create(ID_ALARMA, {
       type: 'basic',
       iconUrl: 'icono128.png',
-      title: 'Descarga RADIAN: verifica Cloudflare',
+      title: 'QuietRadianes-Extensión: verifica Cloudflare',
       message: 'La DIAN pide marcar la casilla de Cloudflare. Haz clic aquí para ir a la pestaña.',
       requireInteraction: true,
       silent: true,

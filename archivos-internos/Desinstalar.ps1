@@ -1,4 +1,4 @@
-﻿# Desinstalador de Descarga RADIAN DIAN: borra la carpeta de la extensión y su entrada en
+﻿# Desinstalador de QuietRadianes-Extensión: borra la carpeta de la extensión y su entrada en
 # Configuración > Aplicaciones. La tarjeta dentro del navegador solo la puede quitar la persona.
 param(
   [string]$Destino = (Join-Path $env:LOCALAPPDATA 'DescargaRadian'),
@@ -50,7 +50,7 @@ function Open-PaginaExtensiones($nav, [string[]]$Extra = @()) {
 
 try {
   Write-Host ''
-  Write-Host '== Descarga RADIAN DIAN: desinstalación ==' -ForegroundColor Green
+  Write-Host '== QuietRadianes-Extensión: desinstalación ==' -ForegroundColor Green
   # Seguro: solo borra una carpeta que contenga la extensión.
   $hayCarpeta = Test-Path (Join-Path $Destino 'extension\manifest.json')
   if (-not $hayCarpeta -and -not (Test-Path $reg)) {
@@ -68,8 +68,8 @@ try {
       # Iconos de la aplicación, solo si apuntan a esta instalación
       $shell = New-Object -ComObject WScript.Shell
       foreach ($donde in [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) {
-        $acceso = Join-Path $donde 'Descarga RADIAN.lnk'
-        if ((Test-Path $acceso) -and $shell.CreateShortcut($acceso).TargetPath -eq (Join-Path $Destino 'Descarga RADIAN.exe')) { Remove-Item $acceso -Force }
+        $acceso = Join-Path $donde 'QuietRadianes-Extensión.lnk'
+        if ((Test-Path $acceso) -and $shell.CreateShortcut($acceso).TargetPath -eq (Join-Path $Destino 'QuietRadianes-Extension.exe')) { Remove-Item $acceso -Force }
       }
       if ($hayCarpeta) {
         # Este script puede estar dentro de la carpeta: se borra en segundo plano cuando termine.
@@ -94,7 +94,7 @@ try {
       }
       $nombre = if ($guardado.NavegadorNombre) { $guardado.NavegadorNombre } else { 'el navegador' }
       Write-Host "Último paso, en $nombre (y en cualquier otro donde la hayas cargado):" -ForegroundColor Yellow
-      Write-Host '  Busca la tarjeta "Descarga RADIAN DIAN" y pulsa "Quitar" (el navegador no deja hacerlo desde fuera).'
+      Write-Host '  Busca la tarjeta "QuietRadianes-Extensión" y pulsa "Quitar" (el navegador no deja hacerlo desde fuera).'
       Write-Host '  Si dice que no se pudo cargar la extensión, también basta con pulsar "Quitar".'
       Write-Host 'La lista de CUFE guardada se va con la extensión.'
     }

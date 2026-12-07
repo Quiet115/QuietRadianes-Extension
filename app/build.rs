@@ -44,7 +44,8 @@ fn main() {
     fs::write(
         &rc,
         format!(
-            r#"1 ICON "{icono}"
+            r#"#pragma code_page(65001)
+1 ICON "{icono}"
 1 VERSIONINFO
 FILEVERSION {comas}
 PRODUCTVERSION {comas}
@@ -54,10 +55,10 @@ BEGIN
     BLOCK "040904B0"
     BEGIN
       VALUE "CompanyName", "Quiet115"
-      VALUE "FileDescription", "Instalar y actualizar Descarga RADIAN DIAN"
+      VALUE "FileDescription", "Instalar y actualizar QuietRadianes-Extensión"
       VALUE "FileVersion", "{version}"
-      VALUE "OriginalFilename", "DescargaRADIAN.exe"
-      VALUE "ProductName", "Descarga RADIAN DIAN"
+      VALUE "OriginalFilename", "QuietRadianes-Extension.exe"
+      VALUE "ProductName", "QuietRadianes-Extensión"
       VALUE "ProductVersion", "{version}"
     END
   END

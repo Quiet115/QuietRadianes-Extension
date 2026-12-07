@@ -69,7 +69,7 @@ extern "system" {
     fn ActivateActCtx(contexto: isize, cookie: *mut usize) -> i32;
 }
 
-const TITULO: &str = "Descarga RADIAN DIAN";
+const TITULO: &str = "QuietRadianes-Extensión";
 
 fn ancho(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
@@ -77,7 +77,7 @@ fn ancho(s: &str) -> Vec<u16> {
 
 pub fn preparar() {
     unsafe { SetProcessDPIAware() };
-    let manifiesto = env::temp_dir().join(format!("descarga-radian-{}.manifest", std::process::id()));
+    let manifiesto = env::temp_dir().join(format!("quietradianes-extension-{}.manifest", std::process::id()));
     let texto = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <dependency><dependentAssembly>
@@ -130,7 +130,7 @@ pub fn menu(estado: &str, opciones: &[(i32, String)]) -> Result<i32, String> {
         d.tamano = mem::size_of::<Dialogo>() as u32;
         // permitir cerrar con Esc | botones grandes | icono propio | se puede minimizar
         d.opciones = 0x0008 | 0x0010 | 0x0002 | 0x8000;
-        d.botones_comunes = 0x0020; // Cerrar
+        // Sin botón "Cerrar" aparte (Windows lo pone en su idioma): se cierra con la X o Esc.
         d.titulo = titulo.as_ptr();
         d.icono = LoadIconW(GetModuleHandleW(ptr::null()), 1 as *const u16);
         d.instruccion = instruccion.as_ptr();

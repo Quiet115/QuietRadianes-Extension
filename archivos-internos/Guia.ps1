@@ -243,7 +243,7 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]
         elseif ($suyo -and (Get-Texto $frente) -match '(?i)extens') {
           $reconocida = $true; Add-Nota 'página de extensiones reconocida'
           $elementos = Get-Elementos $frente
-          $tarjeta = Find-Elemento $elementos '^Descarga RADIAN DIAN$'
+          $tarjeta = Find-Elemento $elementos '^(QuietRadianes-Extensión|Descarga RADIAN DIAN)$'
           if ($tarjeta) {
             if ($primera) { return 'ya' }
             Set-Senal (Get-Rect $tarjeta) $ventana '¡Listo! Ya está instalada' 'Ya puedes cerrar la ventana del instalador.' $false

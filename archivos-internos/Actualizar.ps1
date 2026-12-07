@@ -1,4 +1,4 @@
-﻿# Actualizador de Descarga RADIAN DIAN: baja la última versión publicada en GitHub y reemplaza
+﻿# Actualizador de QuietRadianes-Extensión: baja la última versión publicada en GitHub y reemplaza
 # los archivos de la carpeta de instalación. Después, la extensión te ofrece "Aplicar ahora"
 # se recarga sola la próxima vez que se abra Documentos recibidos (o al reiniciar el navegador).
 # Si en este equipo todavía no está instalada, la descarga y la instala.
@@ -10,11 +10,11 @@ param(
   [switch]$SinPausa
 )
 $ErrorActionPreference = 'Stop'
-$Repo = 'Quiet115/descarga-radian-dian'
-$NombreExtension = 'Descarga RADIAN DIAN'
+$Repo = 'Quiet115/QuietRadianes-Extension'
+$NombreExtension = 'QuietRadianes-Extensión'
 $Carpeta = Join-Path $Destino 'extension'
 $Interno = Join-Path $Destino 'interno'
-$conApp = Test-Path (Join-Path $Destino 'Descarga RADIAN.exe')   # carpeta ordenada por la aplicación
+$conApp = Test-Path (Join-Path $Destino 'QuietRadianes-Extension.exe')   # carpeta ordenada por la aplicación
 $trabajo = Join-Path ([IO.Path]::GetTempPath()) ('radian-' + [Guid]::NewGuid().ToString('N'))
 
 function Confirmar($pregunta) {
@@ -25,7 +25,7 @@ function Confirmar($pregunta) {
 try {
 & {   # bloque propio: los 'return' salen de aquí sin saltarse la pausa final
   Write-Host ''
-  Write-Host '== Descarga RADIAN DIAN: actualización ==' -ForegroundColor Green
+  Write-Host '== QuietRadianes-Extensión: actualización ==' -ForegroundColor Green
   $manifiestoActual = Join-Path $Carpeta 'manifest.json'
   $instalada = Test-Path $manifiestoActual
   $actual = if ($instalada) { [version](Get-Content $manifiestoActual -Raw -Encoding UTF8 | ConvertFrom-Json).version } else { [version]'0.0' }

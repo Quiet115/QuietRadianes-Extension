@@ -1,4 +1,4 @@
-# Política de privacidad: Descarga RADIAN para la DIAN
+# Política de privacidad: QuietRadianes-Extensión
 
 Última actualización: 2026-12-06
 

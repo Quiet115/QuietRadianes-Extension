@@ -1,4 +1,4 @@
-// Menú de Descarga RADIAN DIAN: instalar, actualizar, abrir la carpeta y desinstalar.
+// Menú de QuietRadianes-Extensión: instalar, actualizar, abrir la carpeta y desinstalar.
 // El trabajo lo hacen los guiones de archivos-internos (van dentro de este .exe), los mismos que usan los .bat.
 // Los argumentos extra se pasan tal cual a los guiones (sirve para pruebas: -SinNavegador -SinPausa).
 #![windows_subsystem = "windows"]
@@ -47,7 +47,7 @@ fn version_instalada(destino: &Path) -> Option<String> {
 /// Saca los guiones a una carpeta temporal recién creada (create_dir falla si ya existe).
 fn sacar() -> std::io::Result<PathBuf> {
     let instante = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-    let carpeta = env::temp_dir().join(format!("descarga-radian-{}-{instante}", std::process::id()));
+    let carpeta = env::temp_dir().join(format!("quietradianes-extension-{}-{instante}", std::process::id()));
     fs::create_dir(&carpeta)?;
     for (nombre, datos) in ARCHIVOS {
         let archivo = carpeta.join(nombre.replace('/', "\\"));
@@ -122,7 +122,7 @@ fn main() {
         match &instalada {
             None => opciones.push((INSTALAR, "Instalar\nCopia la extensión y te guía paso a paso en el navegador".into())),
             Some(v) => {
-                opciones.push((ACTUALIZAR, "Actualizar\nBusca en GitHub una versión más nueva".into()));
+                opciones.push((ACTUALIZAR, "Actualizar\nBusca en internet si hay una versión más nueva".into()));
                 let nueva = if numeros(&incluida) > numeros(v) {
                     format!("Instalar la versión {incluida}\nLa que trae este archivo")
                 } else if numeros(&incluida) == numeros(v) {

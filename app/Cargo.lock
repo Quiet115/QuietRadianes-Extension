@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "descarga-radian"
+name = "quietradianes-extension"
 version = "1.4.0"

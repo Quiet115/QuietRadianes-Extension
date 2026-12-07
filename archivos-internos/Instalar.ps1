@@ -1,4 +1,4 @@
-﻿# Instalador de Descarga RADIAN DIAN. No necesita permisos de administrador.
+﻿# Instalador de QuietRadianes-Extensión. No necesita permisos de administrador.
 # Copia la extensión a una carpeta fija, la registra en Configuración > Aplicaciones
 # y abre la página de extensiones del navegador con una guía. El navegador exige que los pasos
 # que autorizan la extensión (modo de desarrollador y cargarla) los haga la persona.
@@ -15,7 +15,7 @@ $Raiz = Split-Path $PSScriptRoot -Parent   # la carpeta donde están los .bat
 $Origen = Join-Path $PSScriptRoot 'extension-chrome'
 $Carpeta = Join-Path $Destino 'extension'
 $Interno = Join-Path $Destino 'interno'
-$NombreApp = 'Descarga RADIAN.exe'
+$NombreApp = 'QuietRadianes-Extension.exe'
 $conApp = [bool]$App -or (Test-Path (Join-Path $Destino $NombreApp))
 # Repetir la guía desde la carpeta instalada: la extensión ya está en su sitio.
 if (-not (Test-Path (Join-Path $Origen 'manifest.json')) -and $PSScriptRoot -eq $Interno) { $Origen = $Carpeta }
@@ -151,16 +151,16 @@ function Set-CarpetaOrdenada {
   }
   $shell = New-Object -ComObject WScript.Shell
   foreach ($donde in [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) {
-    $acceso = $shell.CreateShortcut((Join-Path $donde 'Descarga RADIAN.lnk'))
+    $acceso = $shell.CreateShortcut((Join-Path $donde 'QuietRadianes-Extensión.lnk'))
     $acceso.TargetPath = $exe
-    $acceso.Description = 'Instalar, actualizar o quitar Descarga RADIAN DIAN'
+    $acceso.Description = 'Instalar, actualizar o quitar QuietRadianes-Extensión'
     $acceso.Save()
   }
 }
 
 try {
   Write-Host ''
-  Write-Host '== Descarga RADIAN DIAN: instalación ==' -ForegroundColor Green
+  Write-Host '== QuietRadianes-Extensión: instalación ==' -ForegroundColor Green
 
   if (-not (Test-Path (Join-Path $Origen 'manifest.json'))) {
     throw "No encuentro la carpeta 'extension-chrome' junto a este instalador. Descomprime el ZIP completo y ejecuta Instalar.bat desde ahí."
@@ -196,7 +196,7 @@ try {
   # 2. Registrar en Configuración > Aplicaciones (solo para este usuario)
   $reg = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$Clave"
   New-Item -Path $reg -Force | Out-Null
-  Set-ItemProperty $reg DisplayName 'Descarga RADIAN DIAN (extensión)'
+  Set-ItemProperty $reg DisplayName 'QuietRadianes-Extensión'
   Set-ItemProperty $reg DisplayVersion $version
   Set-ItemProperty $reg InstallLocation $Destino
   $guiones = if ($conApp) { $Interno } else { $Destino }
@@ -226,7 +226,7 @@ try {
     Write-Host 'No encontré Chrome, Edge, Brave, Opera ni Opera GX. Firefox todavía no es compatible.' -ForegroundColor Yellow
   }
   if ($yaEstaba) {
-    Write-Host 'Ya estaba instalada: en la tarjeta "Descarga RADIAN DIAN" pulsa la flecha circular (recargar).' -ForegroundColor Yellow
+    Write-Host 'Ya estaba instalada: en la tarjeta "QuietRadianes-Extensión" pulsa la flecha circular (recargar).' -ForegroundColor Yellow
     Write-Host 'Si no ves la tarjeta, sigue los 3 pasos de abajo.'
   }
   $nombre = if ($nav) { $nav.Nombre } else { 'tu navegador' }
@@ -240,9 +240,9 @@ try {
   Write-Host "La ruta ya está en el portapapeles: $Carpeta"
   Write-Host ''
   if ($conApp) {
-    Write-Host 'Para actualizar, quitarla o usarla en otro navegador: abre "Descarga RADIAN" (icono del escritorio).'
+    Write-Host 'Para actualizar, quitarla o usarla en otro navegador: abre "QuietRadianes-Extensión" (icono del escritorio).'
   } else {
-    Write-Host 'Para quitarla: Configuración > Aplicaciones > "Descarga RADIAN DIAN", o ejecuta Desinstalar.bat.'
+    Write-Host 'Para quitarla: Configuración > Aplicaciones > "QuietRadianes-Extensión", o ejecuta Desinstalar.bat.'
     Write-Host 'Para actualizar: ejecuta Actualizar.bat (en la misma carpeta de instalación).'
     Write-Host 'Para usarla en otro navegador: ejecuta Instalar.bat otra vez y elige ese.'
   }
