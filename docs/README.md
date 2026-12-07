@@ -54,7 +54,7 @@ La flecha solo mira la ventana del navegador para saber dónde está cada botón
 
 Puedes borrar la descarga: queda instalada en su carpeta, con el icono **QuietRadianes-Extensión** en el escritorio para actualizar, reparar o desinstalar.
 
-Si el antivirus no deja usar el `.exe`: botón verde **Code → Download ZIP**, descomprime todo y abre `Instalar.bat`. En ese caso se actualiza con `Actualizar.bat` y se quita con `Desinstalar.bat`.
+Si el antivirus no deja usar el `.exe`: descarga el ZIP `QuietRadianes-Extension-x.y.z.zip` de la última versión, descomprime todo y abre `Instalar.bat`. En ese caso se actualiza con `Actualizar.bat` y se quita con `Desinstalar.bat`.
 
 **En Firefox** (disponible cuando Mozilla firme el complemento) no hay modo desarrollador ni carpetas: al elegirlo, la aplicación abre el complemento firmado por Mozilla y solo hay que pulsar **Añadir**. Firefox 140 o posterior; se actualiza solo.
 

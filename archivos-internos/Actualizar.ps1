@@ -179,7 +179,8 @@ try {
     }
     if ($tag -notmatch '^v?\d+(\.\d+){1,3}$') { throw "Etiqueta de versión no válida: $tag" }
     if ([version]($tag -replace '^v', '') -le $actual) { Write-Host "Ya tienes la última versión ($actual)."; return }
-    $url = "https://github.com/$Repo/archive/refs/tags/$tag.zip"
+    # El ZIP que se adjunta a cada versión (no el del código): así el código no necesita ser público.
+    $url = "https://github.com/$Repo/releases/download/$tag/QuietRadianes-Extension-$($tag -replace '^v', '').zip"
     $pregunta = if ($instalada) {
       Write-Host "Hay una versión nueva: $tag (tienes la $actual)."
       "Se descargará de $url y reemplazará los archivos instalados. ¿Continuar? (S/N)"
