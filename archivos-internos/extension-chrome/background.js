@@ -10,6 +10,7 @@ const CLAVE_AVISAR = 'radianAvisarActualizaciones'; // false = la persona apagó
 const REVISAR_CADA_MS = 24 * 60 * 60 * 1000;
 const URL_VERSIONES = `https://github.com/${REPO}/releases/latest`;
 let pestana = null; // { tabId, windowId } de la página que pidió la alarma
+const esFirefox = chrome.runtime.getURL('').startsWith('moz-extension:');
 
 // ---------- Versiones ----------
 const versionValida = (v) => /^v?\d+(\.\d+){0,3}$/.test(String(v));
@@ -102,8 +103,7 @@ chrome.runtime.onMessage.addListener((msg, sender, responder) => {
       iconUrl: 'icono128.png',
       title: 'QuietRadianes-Extensión: verifica Cloudflare',
       message: 'La DIAN pide marcar la casilla de Cloudflare. Haz clic aquí para ir a la pestaña.',
-      requireInteraction: true,
-      silent: true,
+      ...(esFirefox ? {} : { requireInteraction: true, silent: true }), // Firefox rechaza estas opciones
     });
   } else if (msg.tipo === 'resuelto') {
     chrome.notifications.clear(ID_ALARMA);

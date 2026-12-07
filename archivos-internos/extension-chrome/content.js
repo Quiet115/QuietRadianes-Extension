@@ -279,7 +279,7 @@
     estado.resultados[cufe] = 'ok';
     avanzar();
     await guardar();
-    avisar('Descarga enviada a Chrome.', 'ok');
+    avisar('Descarga enviada al navegador.', 'ok');
     return 'ok';
   }
 

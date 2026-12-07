@@ -1,2 +1,4 @@
 app/target/
 *.exe
+*.zip
+*.xpi

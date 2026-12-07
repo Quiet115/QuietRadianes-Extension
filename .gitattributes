@@ -4,3 +4,4 @@
 app export-ignore
 .gitignore export-ignore
 .github export-ignore
+firefox export-ignore

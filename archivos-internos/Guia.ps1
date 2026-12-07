@@ -58,6 +58,7 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]
   $form.Add_Paint({
     param($origen, $e)
     if (-not $estado.cartel) { return }
+    Add-Nota "flecha dibujada en $($estado.cartel.X),$($estado.cartel.Y)"
     $g = $e.Graphics
     $g.SmoothingMode = 'AntiAlias'
     $g.TextRenderingHint = 'AntiAliasGridFit'
@@ -212,7 +213,7 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]
   try {
     while ((Get-Date) -lt $fin) {
       # Enter en la ventana del instalador quita la guía.
-      try { if ([Console]::KeyAvailable -and [Console]::ReadKey($true).Key -eq 'Enter') { return 'saltada' } } catch { }
+      try { if ([Console]::KeyAvailable -and [Console]::ReadKey($true).Key -eq 'Enter') { Add-Nota "quitada con Enter a los $([int]((Get-Date) - $inicio).TotalSeconds) s"; return 'saltada' } } catch { }
 
       if ((Get-Date) -ge $revisar) {
         $revisar = (Get-Date).AddMilliseconds(600)
@@ -288,7 +289,10 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]
             }
           }
         }
-        elseif (-not $reconocida -and ((Get-Date) - $inicio).TotalSeconds -gt 8) { Set-CartelFijo }
+        elseif (-not $reconocida -and ((Get-Date) - $inicio).TotalSeconds -gt 8) {
+          Add-Nota "ventana delante sin reconocer: proceso '$((Get-Process -Id $procId -ErrorAction SilentlyContinue).ProcessName)', título '$(Get-Texto $frente)'; se esperaba '$proceso'"
+          Set-CartelFijo
+        }
         else { Hide-Senal }
       }
 

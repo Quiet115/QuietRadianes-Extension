@@ -1,6 +1,6 @@
 # QuietRadianes-Extensión (no oficial, para la DIAN)
 
-Extensión para Chrome, Edge, Brave, Opera y Opera GX que descarga en serie los ZIP (PDF + XML) de los **documentos recibidos** en el catálogo de facturación electrónica de la DIAN, a partir de una lista de CUFE/CUDE.
+Extensión para Chrome, Edge, Brave, Opera, Opera GX y Firefox que descarga en serie los ZIP (PDF + XML) de los **documentos recibidos** en el catálogo de facturación electrónica de la DIAN, a partir de una lista de CUFE/CUDE.
 
 > **Proyecto independiente.** No está afiliado, avalado ni patrocinado por la DIAN ni por Cloudflare. Funciona solo con **tu propia sesión** y tus propios documentos. Úsala respetando los términos de uso de la DIAN.
 
@@ -55,6 +55,8 @@ La flecha solo mira la ventana del navegador para saber dónde está cada botón
 Puedes borrar la descarga: queda instalada en su carpeta, con el icono **QuietRadianes-Extensión** en el escritorio para actualizar, reparar o desinstalar.
 
 Si el antivirus no deja usar el `.exe`: botón verde **Code → Download ZIP**, descomprime todo y abre `Instalar.bat`. En ese caso se actualiza con `Actualizar.bat` y se quita con `Desinstalar.bat`.
+
+**En Firefox** no hay modo desarrollador ni carpetas: al elegirlo, la aplicación abre el complemento firmado por Mozilla y solo hay que pulsar **Añadir**. Firefox 140 o posterior; se actualiza solo.
 
 **A mano (macOS, Linux o sin instalador)**
 

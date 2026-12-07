@@ -12,6 +12,7 @@ param(
 $ErrorActionPreference = 'Stop'
 try { $Host.UI.RawUI.WindowTitle = 'QuietRadianes-Extensión: trabajando' } catch { }   # la app la busca por este título
 $Clave = 'DescargaRadianDIAN'
+$Repo = 'Quiet115/QuietRadianes-Extension'
 $Raiz = Split-Path $PSScriptRoot -Parent   # la carpeta donde están los .bat
 $Origen = Join-Path $PSScriptRoot 'extension-chrome'
 $Carpeta = Join-Path $Destino 'extension'
@@ -40,7 +41,9 @@ function Get-Navegadores {
     @{ Id = 'opera'; Nombre = 'Opera'; Url = 'opera://extensions'; ProgId = 'OperaStable*'; Modo = $arribaDerecha; Cargar = $cargar
        Rutas = "$local\Programs\Opera\opera.exe", "$local\Programs\Opera\launcher.exe", "$pf\Opera\opera.exe", "$pf\Opera\launcher.exe" },
     @{ Id = 'operagx'; Nombre = 'Opera GX'; Url = 'opera://extensions'; ProgId = 'Opera*GX*'; Modo = $arribaDerecha; Cargar = $cargar
-       Rutas = "$local\Programs\Opera GX\opera.exe", "$local\Programs\Opera GX\launcher.exe", "$pf\Opera GX\opera.exe", "$pf\Opera GX\launcher.exe" }
+       Rutas = "$local\Programs\Opera GX\opera.exe", "$local\Programs\Opera GX\launcher.exe", "$pf\Opera GX\opera.exe", "$pf\Opera GX\launcher.exe" },
+    @{ Id = 'firefox'; Nombre = 'Mozilla Firefox'; Exe = 'firefox.exe'; Url = 'about:addons'; ProgId = 'FirefoxURL*'; Modo = ''; Cargar = ''
+       Rutas = "$pf\Mozilla Firefox\firefox.exe", "$pf86\Mozilla Firefox\firefox.exe", "$local\Mozilla Firefox\firefox.exe" }
   )
   foreach ($n in $todos) {
     $rutas = @()
@@ -72,7 +75,6 @@ function Select-Navegador([object[]]$lista, [string]$pedido, [bool]$preguntar) {
     $marca = if ($progId -like $lista[$i].ProgId) { '  (predeterminado)' } else { '' }
     Write-Host "  $($i + 1). $($lista[$i].Nombre)$marca"
   }
-  Write-Host '  Firefox todavía no es compatible.' -ForegroundColor DarkGray
   if (-not $preguntar) { return $lista[$defecto] }
   while ($true) {
     $r = (Read-Host "Escribe el número y pulsa Enter (solo Enter = $($lista[$defecto].Nombre))").Trim()
@@ -210,6 +212,27 @@ try {
     Set-ItemProperty $reg NavegadorUrl $nav.Url
   }
 
+  # Firefox no carga carpetas: instala el complemento firmado por Mozilla, con un clic en "Añadir".
+  if ($nav -and $nav.Id -eq 'firefox') {
+    $xpi = Join-Path $(if ($conApp) { $Interno } else { $Destino }) 'QuietRadianes-Extension.xpi'
+    Write-Host ''
+    Write-Host 'Descargando el complemento firmado para Firefox...'
+    try {
+      [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+      Invoke-WebRequest "https://github.com/$Repo/releases/latest/download/QuietRadianes-Extension.xpi" -OutFile $xpi -UseBasicParsing
+    } catch {
+      Add-Registro "no se pudo bajar el complemento de Firefox: $($_.Exception.Message)"
+      throw 'No pude descargar el complemento de Firefox. Revisa la conexión a internet y vuelve a intentarlo.'
+    }
+    Start-Process $nav.Ruta -ArgumentList "`"$xpi`""
+    Add-Registro 'complemento abierto en Firefox'
+    Write-Host ''
+    Write-Host 'En Firefox, pulsa "Añadir" en el aviso que aparece. Eso es todo.' -ForegroundColor Yellow
+    Write-Host 'Después entra a la DIAN: el panel aparece en Documentos recibidos.'
+    $resultado = ''
+  }
+  else {
+
   # 3. Abrir la página de extensiones y dejar la ruta en el portapapeles
   $abierta = $false
   if ($nav) {
@@ -280,6 +303,7 @@ try {
     Write-Host ''
     Write-Host 'Cuando se inicie sesión en la DIAN, el panel aparece en Documentos recibidos.' -ForegroundColor Green
   }
+  }   # fin de los navegadores que cargan la carpeta
 } catch {
   Write-Host ''
   Write-Host "No se pudo instalar: $($_.Exception.Message)" -ForegroundColor Red
