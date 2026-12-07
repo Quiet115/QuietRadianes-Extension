@@ -10,6 +10,7 @@ param(
   [switch]$SinPausa
 )
 $ErrorActionPreference = 'Stop'
+$EsperaFinal = 180   # segundos que quedan a la vista las instrucciones si no se detecta la extensión
 try { $Host.UI.RawUI.WindowTitle = 'QuietRadianes-Extensión: trabajando' } catch { }   # la app la busca por este título
 $Clave = 'DescargaRadianDIAN'
 $Repo = 'Quiet115/QuietRadianes-Extension'
@@ -222,6 +223,27 @@ function Select-Perfiles([object[]]$perfiles, [string]$navegador) {
   }
 }
 
+# ¿El navegador ya anotó que carga esta carpeta? No depende de lo que se vea en pantalla ni del idioma.
+# (El navegador guarda sus ajustes unos segundos después de cargarla.)
+function Test-Cargada($nav, [string]$carpeta, [string]$perfilDir) {
+  $raiz = @{
+    chrome = "$env:LOCALAPPDATA\Google\Chrome\User Data"; edge = "$env:LOCALAPPDATA\Microsoft\Edge\User Data"
+    brave = "$env:LOCALAPPDATA\BraveSoftware\Brave-Browser\User Data"
+    opera = "$env:APPDATA\Opera Software\Opera Stable"; operagx = "$env:APPDATA\Opera Software\Opera GX Stable"
+  }[$nav.Id]
+  if (-not $raiz) { return $false }
+  $dirs = if ($perfilDir) { @(Join-Path $raiz $perfilDir) } else {
+    @($raiz) + @(Get-ChildItem $raiz -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(Default|Profile \d+)$' } | ForEach-Object { $_.FullName })
+  }
+  $marca = '"path":"' + $carpeta.Replace('\', '\\') + '"'
+  foreach ($d in $dirs) {
+    foreach ($archivo in 'Secure Preferences', 'Preferences') {
+      try { if ([IO.File]::ReadAllText((Join-Path $d $archivo)).IndexOf($marca, [StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true } } catch { }
+    }
+  }
+  $false
+}
+
 # Anota lo que pasó en instalacion.log (queda en este equipo; no se envía a ningún sitio).
 function Add-Registro([string]$texto) {
   try { Add-Content $script:Bitacora "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $texto" -Encoding UTF8 } catch { }
@@ -377,6 +399,8 @@ try {
     $perfil = $perfiles[$i]
     $etiqueta = if ($varios) { "Perfil $($i + 1) de $($perfiles.Count): $($perfil.Nombre)" } else { '' }
     $extra = @(if ($perfil) { '--profile-directory="' + $perfil.Dir + '"' })
+    $perfilDir = if ($perfil) { $perfil.Dir } else { '' }
+    $estabaCargada = [bool]($nav -and (Test-Cargada $nav $Carpeta $perfilDir))
 
     # Abrir la página de extensiones y dejar la ruta en el portapapeles
     $abierta = $false
@@ -408,7 +432,7 @@ try {
           try { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } } catch { }
           . $guia
           $enCarpeta = if ($explorador) { [IntPtr][long]$explorador.HWND } else { [IntPtr]::Zero }
-          $resultado = Show-GuiaExtension $nav $Carpeta -Registro $Bitacora -VentanaNav $ventanaNav -VentanaCarpeta $enCarpeta -Perfil $etiqueta
+          $resultado = Show-GuiaExtension $nav $Carpeta -Registro $Bitacora -VentanaNav $ventanaNav -VentanaCarpeta $enCarpeta -Perfil $etiqueta -PerfilDir $perfilDir
           # Ya cargada: la ventana de la carpeta sobra.
           if ($resultado -in 'listo', 'ya' -and $explorador) { try { $explorador.Quit() } catch { } }
         } catch {
@@ -464,8 +488,22 @@ if (-not $SinPausa) {
   Write-Host ''
   if ($fallo) { Read-Host 'Pulsa Enter para cerrar' | Out-Null }
   else {
-    # Si no se vio la extensión cargada, se espera: cerrar ahora quitaría las instrucciones de la vista.
-    if ($resultado -notin 'listo', 'ya') { Read-Host 'Cuando la extensión aparezca en el navegador, pulsa Enter aquí' | Out-Null }
+    # Si no se vio la extensión cargada, se dejan un rato las instrucciones a la vista. La ventana se cierra
+    # sola en cuanto el navegador la anote, o pasado ese rato: no se queda abierta.
+    if ($resultado -notin 'listo', 'ya') {
+      Write-Host "Esta ventana se cierra sola cuando la extensión quede cargada, o en $([int]($EsperaFinal / 60)) minutos. Enter la cierra ya." -ForegroundColor Yellow
+      try { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } } catch { }
+      $fin = (Get-Date).AddSeconds($EsperaFinal)
+      while ((Get-Date) -lt $fin) {
+        if ($nav -and -not $varios -and -not $estabaCargada -and (Test-Cargada $nav $Carpeta $perfilDir)) {
+          Write-Host 'Ya quedó cargada.' -ForegroundColor Green
+          if ($explorador) { try { $explorador.Quit() } catch { } }
+          break
+        }
+        try { if ([Console]::KeyAvailable -and [Console]::ReadKey($true).Key -eq 'Enter') { break } } catch { }
+        Start-Sleep -Seconds 1
+      }
+    }
     Write-Host ''
     Write-Host '¡Gracias por confiar en mí e instalarme!' -ForegroundColor Green
     foreach ($s in 5..1) { Write-Host -NoNewline "`rEsta ventana se cierra en $s... "; Start-Sleep -Seconds 1 }

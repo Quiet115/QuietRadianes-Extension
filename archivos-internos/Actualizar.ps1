@@ -272,5 +272,17 @@ if ($Automatico -and (Test-Path $Interno)) {
   $lineas = @(Get-Content $log -Tail 30 -ErrorAction SilentlyContinue) + "$(Get-Date -Format 'yyyy-MM-dd HH:mm')  $(if ($fallo) { 'no se pudo actualizar' } else { 'revisado' }); versión $queda"
   Set-Content $log $lineas -Encoding UTF8
 }
-if (-not $SinPausa -and -not $yaEnPantalla) { Write-Host ''; Read-Host 'Pulsa Enter para cerrar' | Out-Null }
+if (-not $SinPausa -and -not $yaEnPantalla) {
+  Write-Host ''
+  if ($fallo) { Read-Host 'Pulsa Enter para cerrar' | Out-Null }   # un error se queda hasta que se lea
+  else {
+    try { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } } catch { }
+    foreach ($s in 20..1) {
+      Write-Host -NoNewline "`rEsta ventana se cierra en $s... (Enter la cierra ya)  "
+      try { if ([Console]::KeyAvailable -and [Console]::ReadKey($true).Key -eq 'Enter') { break } } catch { }
+      Start-Sleep -Seconds 1
+    }
+    Write-Host ''
+  }
+}
 if ($fallo) { exit 1 }

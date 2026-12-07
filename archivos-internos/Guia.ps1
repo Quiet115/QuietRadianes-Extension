@@ -3,7 +3,7 @@
 # La flecha deja pasar el ratón, así que no estorba.
 
 function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]$Registro,
-  [IntPtr]$VentanaNav = [IntPtr]::Zero, [IntPtr]$VentanaCarpeta = [IntPtr]::Zero, [string]$Perfil) {
+  [IntPtr]$VentanaNav = [IntPtr]::Zero, [IntPtr]$VentanaCarpeta = [IntPtr]::Zero, [string]$Perfil, [string]$PerfilDir) {
   $ErrorActionPreference = 'Continue'   # un fallo suelto al leer la ventana no debe cortar la guía
   # Cada hecho se anota una sola vez en el registro de instalación.
   $anotado = @{}
@@ -261,8 +261,15 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]
   $revisar = [DateTime]::MinValue
   $sinPistas = $null
   $primera = $true
+  # Además de mirar la pantalla, se consulta cada pocos segundos si el navegador ya anotó la extensión.
+  $comprobar = [bool](Get-Command Test-Cargada -ErrorAction SilentlyContinue) -and -not (Test-Cargada $nav $Carpeta $PerfilDir)
+  $ajustes = (Get-Date).AddSeconds(3)
   try {
     while ((Get-Date) -lt $fin) {
+      if ($comprobar -and (Get-Date) -ge $ajustes) {
+        $ajustes = (Get-Date).AddSeconds(3)
+        if (Test-Cargada $nav $Carpeta $PerfilDir) { Add-Nota 'el navegador ya la anotó en sus ajustes'; return 'listo' }
+      }
       # Enter en la ventana del instalador quita la guía.
       try { if ([Console]::KeyAvailable -and [Console]::ReadKey($true).Key -eq 'Enter') { Add-Nota "quitada con Enter a los $([int]((Get-Date) - $inicio).TotalSeconds) s"; return 'saltada' } } catch { }
 
