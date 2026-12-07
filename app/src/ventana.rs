@@ -58,11 +58,15 @@ extern "system" {
     fn SetProcessDPIAware() -> i32;
     fn LoadIconW(instancia: isize, nombre: *const u16) -> isize;
     fn MessageBoxW(ventana: isize, texto: *const u16, titulo: *const u16, tipo: u32) -> i32;
+    fn FindWindowW(clase: *const u16, titulo: *const u16) -> isize;
+    fn SetForegroundWindow(ventana: isize) -> i32;
 }
 
 #[link(name = "kernel32")]
 extern "system" {
     fn GetModuleHandleW(nombre: *const u16) -> isize;
+    fn CreateMutexW(seguridad: *const c_void, mia: i32, nombre: *const u16) -> isize;
+    fn GetLastError() -> u32;
     fn LoadLibraryW(nombre: *const u16) -> isize;
     fn GetProcAddress(modulo: isize, nombre: *const u8) -> *const c_void;
     fn CreateActCtxW(contexto: *const Contexto) -> isize;
@@ -101,6 +105,23 @@ pub fn preparar() {
         }
     }
     let _ = fs::remove_file(manifiesto);
+}
+
+/// Solo una a la vez: si ya está abierta, la trae al frente o dice qué está haciendo.
+pub fn es_la_unica() -> bool {
+    let nombre = ancho("Local\\QuietRadianes-Extension");
+    // El candado queda tomado hasta que el programa termina.
+    let (candado, error) = unsafe { (CreateMutexW(ptr::null(), 0, nombre.as_ptr()), GetLastError()) };
+    if candado == 0 || error != 183 {
+        return true; // 183 = ya existía
+    }
+    let abierta = unsafe { FindWindowW(ancho("#32770").as_ptr(), ancho(TITULO).as_ptr()) };
+    if abierta != 0 {
+        unsafe { SetForegroundWindow(abierta) };
+    } else {
+        avisar("Ya hay una instalación o actualización en marcha.\n\nMira la ventana de PowerShell que está abierta.");
+    }
+    false
 }
 
 pub fn avisar(texto: &str) {

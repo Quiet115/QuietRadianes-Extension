@@ -243,10 +243,19 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]
         elseif ($suyo -and (Get-Texto $frente) -match '(?i)extens') {
           $reconocida = $true; Add-Nota 'página de extensiones reconocida'
           $elementos = Get-Elementos $frente
-          $tarjeta = Find-Elemento $elementos '^(QuietRadianes-Extensión|Descarga RADIAN DIAN)$'
-          if ($tarjeta) {
+          # Si se eligió otra carpeta (Descargas, por ejemplo), el navegador lo dice: se explica cómo repetir.
+          if (Find-Elemento $elementos '(?i)(archivo de manifiesto|manifest file|load manifest)') {
+            Add-Nota 'el navegador no encontró el manifiesto: se eligió otra carpeta'
+            if ($estado.paso -ne 'error') { Set-Clipboard -Value $Carpeta; $estado.paso = 'error' }
+            $primera = $false
+            $cancelar = Find-Elemento $elementos '^(Cancelar|Cancel)$'
+            $destino = if ($cancelar) { Get-Rect $cancelar } else {
+              New-Object System.Drawing.Rectangle(($ventana.X + [int]($ventana.Width * 0.55)), ($ventana.Y + [int]($ventana.Height * 0.6)), 10, 10) }
+            Set-Senal $destino $ventana 'Esa no es la carpeta: pulsa Cancelar' 'Vuelve a "Cargar descomprimida" y pega con Ctrl + V.' $false
+          }
+          elseif ($tarjeta = Find-Elemento $elementos '^(QuietRadianes-Extensión|Descarga RADIAN DIAN)$') {
             if ($primera) { return 'ya' }
-            Set-Senal (Get-Rect $tarjeta) $ventana '¡Listo! Ya está instalada' 'Ya puedes cerrar la ventana del instalador.' $false
+            Set-Senal (Get-Rect $tarjeta) $ventana '¡Listo! Ya está instalada' 'La ventana del instalador se cierra sola.' $false
             $estado.paso = 'listo'
             $hasta = (Get-Date).AddSeconds(3)
             while ((Get-Date) -lt $hasta) { $estado.fase += 0.25; $form.Invalidate(); [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30 }

@@ -1,6 +1,6 @@
 [package]
 name = "quietradianes-extension"
-version = "1.4.0"
+version = "1.4.1"
 edition = "2021"
 
 # Sin dependencias: solo la biblioteca estandar y la API de Windows.

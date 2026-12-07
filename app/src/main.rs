@@ -105,55 +105,49 @@ fn ejecutar(nombre: &str, destino: &Path, extra: &[String], esperar: bool) -> Re
 
 fn main() {
     ventana::preparar();
+    if !ventana::es_la_unica() {
+        return;
+    }
     let mut argumentos: Vec<String> = env::args().skip(1).collect();
     let mut destino = env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_default().join("DescargaRadian");
     if argumentos.len() >= 2 && argumentos[0] == "--destino" {
         destino = PathBuf::from(&argumentos[1]);
         argumentos.drain(..2);
     }
-    loop {
-        let instalada = version_instalada(&destino);
-        let incluida = version_incluida();
-        let estado = match &instalada {
-            Some(v) => format!("En este equipo está la versión {v}."),
-            None => format!("Todavía no está instalada en este equipo. Este archivo trae la versión {incluida}."),
-        };
-        let mut opciones: Vec<(i32, String)> = Vec::new();
-        match &instalada {
-            None => opciones.push((INSTALAR, "Instalar\nCopia la extensión y te guía paso a paso en el navegador".into())),
-            Some(v) => {
-                opciones.push((ACTUALIZAR, "Actualizar\nBusca en internet si hay una versión más nueva".into()));
-                let nueva = if numeros(&incluida) > numeros(v) {
-                    format!("Instalar la versión {incluida}\nLa que trae este archivo")
-                } else if numeros(&incluida) == numeros(v) {
-                    "Instalar en otro navegador o reparar\nRepite la guía paso a paso".into()
-                } else {
-                    "Instalar en otro navegador\nRepite la guía paso a paso".into()
-                };
-                opciones.push((INSTALAR, nueva));
-                opciones.push((ABRIR, "Abrir la carpeta".into()));
-                opciones.push((DESINSTALAR, "Desinstalar\nQuita la extensión de este equipo".into()));
-            }
+    let instalada = version_instalada(&destino);
+    let incluida = version_incluida();
+    let estado = match &instalada {
+        Some(v) => format!("En este equipo está la versión {v}."),
+        None => format!("Todavía no está instalada en este equipo. Este archivo trae la versión {incluida}."),
+    };
+    let mut opciones: Vec<(i32, String)> = Vec::new();
+    match &instalada {
+        None => opciones.push((INSTALAR, "Instalar\nCopia la extensión y te guía paso a paso en el navegador".into())),
+        Some(v) => {
+            opciones.push((ACTUALIZAR, "Actualizar\nBusca en internet si hay una versión más nueva".into()));
+            let nueva = if numeros(&incluida) > numeros(v) {
+                format!("Instalar la versión {incluida}\nLa que trae este archivo")
+            } else if numeros(&incluida) == numeros(v) {
+                "Instalar en otro navegador o reparar\nRepite la guía paso a paso".into()
+            } else {
+                "Instalar en otro navegador\nRepite la guía paso a paso".into()
+            };
+            opciones.push((INSTALAR, nueva));
+            opciones.push((ABRIR, "Abrir la carpeta".into()));
+            opciones.push((DESINSTALAR, "Desinstalar\nQuita la extensión de este equipo".into()));
         }
-        let resultado = match ventana::menu(&estado, &opciones) {
-            Ok(INSTALAR) => ejecutar("Instalar.ps1", &destino, &argumentos, true),
-            Ok(ACTUALIZAR) => ejecutar("Actualizar.ps1", &destino, &argumentos, true),
-            Ok(ABRIR) => Command::new("explorer.exe").arg(&destino).spawn().map(|_| ()).map_err(|e| e.to_string()),
-            Ok(DESINSTALAR) => {
-                // Se cierra enseguida para que el desinstalador pueda borrar también este .exe.
-                match ejecutar("Desinstalar.ps1", &destino, &argumentos, false) {
-                    Ok(()) => return,
-                    otro => otro,
-                }
-            }
-            Ok(_) => return, // Cerrar, Esc o la X
-            Err(motivo) => {
-                ventana::avisar(&motivo);
-                return;
-            }
-        };
-        if let Err(motivo) = resultado {
-            ventana::avisar(&motivo);
-        }
+    }
+    // Cada acción cierra el menú: al terminar PowerShell no vuelve a aparecer otra ventana.
+    let resultado = match ventana::menu(&estado, &opciones) {
+        Ok(INSTALAR) => ejecutar("Instalar.ps1", &destino, &argumentos, true),
+        Ok(ACTUALIZAR) => ejecutar("Actualizar.ps1", &destino, &argumentos, true),
+        Ok(ABRIR) => Command::new("explorer.exe").arg(&destino).spawn().map(|_| ()).map_err(|e| e.to_string()),
+        // Sin esperar, para que el desinstalador pueda borrar también este .exe.
+        Ok(DESINSTALAR) => ejecutar("Desinstalar.ps1", &destino, &argumentos, false),
+        Ok(_) => Ok(()), // Esc o la X
+        Err(motivo) => Err(motivo),
+    };
+    if let Err(motivo) = resultado {
+        ventana::avisar(&motivo);
     }
 }

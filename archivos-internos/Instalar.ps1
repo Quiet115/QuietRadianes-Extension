@@ -236,6 +236,7 @@ try {
   Write-Host "  1. $modo Si ya está activado, pasa al 2."
   Write-Host "  2. $cargar"
   Write-Host '  3. En la ventana, pulsa Ctrl+V en el campo de la carpeta y "Seleccionar carpeta".'
+  Write-Host '  Si dice "Falta el archivo de manifiesto", elegiste otra carpeta: pulsa Cancelar y repite el paso 2.'
   Write-Host ''
   Write-Host "La ruta ya está en el portapapeles: $Carpeta"
   Write-Host ''
@@ -278,5 +279,16 @@ try {
   Write-Host "No se pudo instalar: $($_.Exception.Message)" -ForegroundColor Red
   $fallo = $true
 }
-if (-not $SinPausa) { Write-Host ''; Read-Host 'Pulsa Enter para cerrar' | Out-Null }
+if (-not $SinPausa) {
+  Write-Host ''
+  if ($fallo) { Read-Host 'Pulsa Enter para cerrar' | Out-Null }
+  else {
+    # Si no se vio la extensión cargada, se espera: cerrar ahora quitaría las instrucciones de la vista.
+    if ($resultado -notin 'listo', 'ya') { Read-Host 'Cuando la extensión aparezca en el navegador, pulsa Enter aquí' | Out-Null }
+    Write-Host ''
+    Write-Host '¡Gracias por confiar en mí e instalarme!' -ForegroundColor Green
+    foreach ($s in 5..1) { Write-Host -NoNewline "`rEsta ventana se cierra en $s... "; Start-Sleep -Seconds 1 }
+    Write-Host ''
+  }
+}
 if ($fallo) { exit 1 }
