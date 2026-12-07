@@ -65,6 +65,9 @@ try {
       # Navegador elegido al instalar (se lee antes de borrar la entrada)
       $guardado = Get-ItemProperty $reg -ErrorAction SilentlyContinue
       if (Test-Path $reg) { Remove-Item $reg -Recurse -Force }
+      # La tarea de actualización automática, solo si es de esta instalación
+      $tarea = Get-ScheduledTask -TaskName 'QuietRadianes-Extension actualizar' -ErrorAction SilentlyContinue
+      if ($tarea -and $tarea.Actions[0].Execute -eq (Join-Path $Destino 'QuietRadianes-Extension.exe')) { $tarea | Unregister-ScheduledTask -Confirm:$false }
       # Iconos de la aplicación, solo si apuntan a esta instalación
       $shell = New-Object -ComObject WScript.Shell
       foreach ($donde in [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) {

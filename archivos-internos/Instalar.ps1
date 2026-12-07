@@ -84,17 +84,24 @@ function Select-Navegador([object[]]$lista, [string]$pedido, [bool]$preguntar) {
   }
 }
 
+# El portapapeles a veces está ocupado (por ejemplo, por Escritorio remoto): se insiste y nunca corta la instalación.
+function Set-Portapapeles([string]$texto) {
+  foreach ($vez in 1..8) { try { Set-Clipboard -Value $texto; return $true } catch { Start-Sleep -Milliseconds 400 } }
+  $false
+}
+
 # Los navegadores ignoran las direcciones chrome:// que les pasa otro programa, así que se abre una ventana
 # en blanco y se pega la dirección en su barra. Solo escribe si la ventana de delante es esa
 # ventana en blanco: nunca sobre una página que ya tuvieras abierta.
 function Open-PaginaExtensiones($nav, [string[]]$Extra = @()) {
   try {
     Add-Type -AssemblyName System.Windows.Forms
-    Add-Type -Namespace Radian -Name Ventana -MemberDefinition @'
+    if (-not ('Radian.Ventana' -as [type])) { Add-Type -Namespace Radian -Name Ventana -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr h, uint msg, System.IntPtr w, System.IntPtr l);
 [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
 [DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr h, int cmd);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(System.IntPtr h, System.Text.StringBuilder s, int max);
-'@
+'@ }
     $enBlanco = {
       $titulo = New-Object System.Text.StringBuilder 256
       [void][Radian.Ventana]::GetWindowText([Radian.Ventana]::GetForegroundWindow(), $titulo, 256)
@@ -109,7 +116,7 @@ function Open-PaginaExtensiones($nav, [string[]]$Extra = @()) {
     # Maximizada, para que no esconda botones (Edge oculta el interruptor en ventanas estrechas)
     [void][Radian.Ventana]::ShowWindow([Radian.Ventana]::GetForegroundWindow(), 3)
     Start-Sleep -Milliseconds 900
-    Set-Clipboard -Value $nav.Url
+    if (-not (Set-Portapapeles $nav.Url)) { return $false }
     foreach ($teclas in '^l', '^v', '{ENTER}') {
       if ($teclas -ne '{ENTER}' -and -not (& $enBlanco)) { return $false }
       [System.Windows.Forms.SendKeys]::SendWait($teclas)
@@ -146,11 +153,11 @@ function Show-Carpeta([string]$carpeta, [IntPtr]$junto) {
   try { $v.Document.SelectItem($v.Document.Folder.ParseName((Split-Path $carpeta -Leaf)), 29) } catch { }
   try {
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-    Add-Type -Namespace Radian -Name Colocar -MemberDefinition @'
+    if (-not ('Radian.Colocar' -as [type])) { Add-Type -Namespace Radian -Name Colocar -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 [DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr h, int cmd);
 [DllImport("user32.dll")] public static extern bool SetWindowPos(System.IntPtr h, System.IntPtr after, int x, int y, int cx, int cy, uint flags);
-'@
+'@ }
     [void][Radian.Colocar]::SetProcessDPIAware()
     $g = [System.Drawing.Graphics]::FromHwnd([IntPtr]::Zero); $escala = $g.DpiX / 96; $g.Dispose()
     $zona = if ($junto -ne [IntPtr]::Zero) { [System.Windows.Forms.Screen]::FromHandle($junto).WorkingArea } else { [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea }
@@ -161,6 +168,56 @@ function Show-Carpeta([string]$carpeta, [IntPtr]$junto) {
     [void][Radian.Colocar]::SetWindowPos($h, [IntPtr]::Zero, $zona.X + 16, $zona.Bottom - $alto - 16, $ancho, $alto, 0x0040)
   } catch { Add-Registro "no pude colocar la ventana de la carpeta: $($_.Exception.Message)" }
   $v
+}
+
+# Perfiles de Chrome, Edge o Brave de este usuario: cada uno carga sus extensiones por separado.
+# De los ajustes solo se leen el nombre y la cuenta de cada perfil (para elegirlo) y si ya tiene esta carpeta.
+function Get-Perfiles($nav, [string]$carpeta) {
+  $sub = @{ chrome = 'Google\Chrome\User Data'; edge = 'Microsoft\Edge\User Data'; brave = 'BraveSoftware\Brave-Browser\User Data' }[$nav.Id]
+  if (-not $sub) { return }
+  $raiz = Join-Path $env:LOCALAPPDATA $sub
+  $dirs = @(Get-ChildItem $raiz -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq 'Default' -or $_.Name -match '^Profile \d+$' } |
+      Sort-Object { [int]('0' + ($_.Name -replace '\D', '')) })
+  $datos = $null
+  try { $datos = (Get-Content (Join-Path $raiz 'Local State') -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json).profile.info_cache } catch { }
+  $marca = '"path":"' + $carpeta.Replace('\', '\\') + '"'
+  foreach ($d in $dirs) {
+    $info = if ($datos) { $datos.($d.Name) }
+    if ($datos -and -not $info) { continue }   # carpeta de un perfil borrado
+    $tiene = $false
+    foreach ($archivo in 'Secure Preferences', 'Preferences') {
+      try { if ([IO.File]::ReadAllText((Join-Path $d.FullName $archivo)).IndexOf($marca, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $tiene = $true } } catch { }
+    }
+    [pscustomobject]@{
+      Dir = $d.Name
+      Nombre = if ($info.name) { $info.name } else { $d.Name }
+      Cuenta = "$($info.user_name)"
+      Tiene = $tiene
+    }
+  }
+}
+
+# Pregunta en cuáles instalar. Solo Enter = todos los que todavía no la tienen.
+function Select-Perfiles([object[]]$perfiles, [string]$navegador) {
+  Write-Host ''
+  Write-Host "$navegador tiene $($perfiles.Count) perfiles. ¿En cuáles la instalo?" -ForegroundColor Yellow
+  for ($i = 0; $i -lt $perfiles.Count; $i++) {
+    $p = $perfiles[$i]
+    $cuenta = if ($p.Cuenta) { "  <$($p.Cuenta)>" } else { '' }
+    $ya = if ($p.Tiene) { '  [ya la tiene]' } else { '' }
+    Write-Host "  $($i + 1). $($p.Nombre)$cuenta$ya"
+  }
+  $faltan = @($perfiles | Where-Object { -not $_.Tiene })
+  $defecto = if ($faltan) { "solo Enter = todos los que faltan ($($faltan.Count))" } else { 'solo Enter = ninguno, ya la tienen todos' }
+  while ($true) {
+    $r = (Read-Host "Escribe los números separados por comas ($defecto)").Trim()
+    if (-not $r) { return $faltan }
+    $numeros = @($r -split '[,\s]+' | Where-Object { $_ })
+    if (-not ($numeros | Where-Object { $_ -notmatch '^\d+$' -or [int]$_ -lt 1 -or [int]$_ -gt $perfiles.Count })) {
+      return @($numeros | ForEach-Object { [int]$_ } | Sort-Object -Unique | ForEach-Object { $perfiles[$_ - 1] })
+    }
+    Write-Host "Usa números del 1 al $($perfiles.Count), por ejemplo: 1,3,4"
+  }
 }
 
 # Anota lo que pasó en instalacion.log (queda en este equipo; no se envía a ningún sitio).
@@ -254,6 +311,11 @@ try {
     Set-ItemProperty $reg NavegadorUrl $nav.Url
   }
 
+  # Actualización automática (solo con la aplicación, que es la que puede hacerlo sin ventanas)
+  if ($conApp -and -not $SinPausa) {
+    try { & (Join-Path $PSScriptRoot 'Actualizar.ps1') -Destino $Destino -SoloAutomatica } catch { Add-Registro "no pude preparar la actualización automática: $($_.Exception.Message)" }
+  }
+
   # Firefox no carga carpetas: instala el complemento firmado por Mozilla, con un clic en "Añadir".
   if ($nav -and $nav.Id -eq 'firefox') {
     $xpi = Join-Path $(if ($conApp) { $Interno } else { $Destino }) 'QuietRadianes-Extension.xpi'
@@ -275,81 +337,121 @@ try {
   }
   else {
 
-  # 3. Abrir la página de extensiones y dejar la ruta en el portapapeles
-  $abierta = $false
-  $ventanaNav = [IntPtr]::Zero
-  if ($nav) {
-    Write-Host ''
-    Write-Host "Abriendo la página de extensiones en $($nav.Nombre). No toques el teclado unos segundos..."
-    $abierta = Open-PaginaExtensiones $nav
-    Add-Registro "página de extensiones abierta sola: $abierta $script:errorAlAbrir"
-  }
-  Set-Clipboard -Value $Carpeta
-  # La carpeta, abierta y marcada: arrastrarla a la página evita buscarla en la ventana de elegir carpeta.
-  $explorador = $null
+  # 3. Con varios perfiles, se elige en cuáles: se repiten los mismos pasos en cada uno
+  $perfiles = @($null)   # sin elegir perfil
   if ($nav -and -not $SinPausa) {
-    try { $explorador = Show-Carpeta $Carpeta $ventanaNav } catch { Add-Registro "no pude abrir la carpeta: $($_.Exception.Message)" }
+    $hay = @(Get-Perfiles $nav $Carpeta)
+    if ($hay.Count -gt 1) {
+      $perfiles = @(Select-Perfiles $hay $nav.Nombre)
+      Add-Registro "perfiles: $($hay.Count); elegidos: $(($perfiles | ForEach-Object { $_.Dir }) -join ', ')"
+    }
   }
+  $varios = $perfiles.Count -gt 1
 
   Write-Host ''
-  if ($nav -and -not $abierta) {
-    Write-Host "No pude abrir la página sola: escribe $($nav.Url) en la barra de direcciones." -ForegroundColor Yellow
-  } elseif (-not $nav -and -not $SinNavegador) {
+  if (-not $nav -and -not $SinNavegador) {
     Write-Host 'No encontré Chrome, Edge, Brave, Opera ni Opera GX. Firefox todavía no es compatible.' -ForegroundColor Yellow
   }
   if ($yaEstaba) {
-    Write-Host 'Ya estaba instalada: en la tarjeta "QuietRadianes-Extensión" pulsa la flecha circular (recargar).' -ForegroundColor Yellow
-    Write-Host 'Si no ves la tarjeta, sigue los 3 pasos de abajo.'
+    Write-Host 'Ya estaba instalada: donde ya la tengas, en la tarjeta "QuietRadianes-Extensión" pulsa la flecha circular (recargar).' -ForegroundColor Yellow
   }
   $nombre = if ($nav) { $nav.Nombre } else { 'tu navegador' }
   $modo = if ($nav) { $nav.Modo } else { 'Activa "Modo de desarrollador".' }
   $cargar = if ($nav) { $nav.Cargar } else { 'Pulsa "Cargar descomprimida".' }
-  Write-Host "Tu parte en $nombre (no deja que un programa la haga):" -ForegroundColor Yellow
-  Write-Host "  1. $modo Si ya está activado, pasa al 2."
-  Write-Host '  2. Arrastra la carpeta "extension" (en la ventana de archivos que se abrió) hasta esa página y suéltala.' -ForegroundColor White
+  if ($perfiles.Count) {
+    Write-Host "Tu parte en $nombre$(if ($varios) { ', en cada perfil' }) (no deja que un programa la haga):" -ForegroundColor Yellow
+    Write-Host "  1. $modo Si ya está activado, pasa al 2."
+    Write-Host '  2. Arrastra la carpeta "extension" (en la ventana de archivos que se abrió) hasta esa página y suéltala.' -ForegroundColor White
+    Write-Host ''
+    Write-Host "  Otra forma: $cargar En la ventana, pulsa Ctrl+V en el campo de la carpeta y `"Seleccionar carpeta`"."
+    Write-Host '  Si dice "Falta el archivo de manifiesto", elegiste otra carpeta: pulsa Cancelar y arrastra "extension".'
+  } else {
+    Write-Host "No hay perfiles por instalar en $nombre." -ForegroundColor Green
+    $resultado = 'ya'
+  }
+
+  $pendientes = @()
+  for ($i = 0; $i -lt $perfiles.Count; $i++) {
+    $perfil = $perfiles[$i]
+    $etiqueta = if ($varios) { "Perfil $($i + 1) de $($perfiles.Count): $($perfil.Nombre)" } else { '' }
+    $extra = @(if ($perfil) { '--profile-directory="' + $perfil.Dir + '"' })
+
+    # Abrir la página de extensiones y dejar la ruta en el portapapeles
+    $abierta = $false
+    $script:ventanaNav = [IntPtr]::Zero
+    if ($nav) {
+      Write-Host ''
+      if ($etiqueta) { Write-Host "== $etiqueta ==" -ForegroundColor Green }
+      Write-Host "Abriendo la página de extensiones en $($nav.Nombre). No toques el teclado unos segundos..."
+      $abierta = Open-PaginaExtensiones $nav $extra
+      Add-Registro "página de extensiones abierta sola: $abierta $script:errorAlAbrir"
+      if (-not $abierta) { Write-Host "No pude abrir la página sola: escribe $($nav.Url) en la barra de direcciones." -ForegroundColor Yellow }
+    }
+    [void](Set-Portapapeles $Carpeta)
+    # La carpeta, abierta y marcada: arrastrarla a la página evita buscarla en la ventana de elegir carpeta.
+    $explorador = $null
+    if ($nav -and -not $SinPausa) {
+      try { $explorador = Show-Carpeta $Carpeta $ventanaNav } catch { Add-Registro "no pude abrir la carpeta: $($_.Exception.Message)" }
+    }
+
+    # Guía con flecha mientras la persona hace sus pasos
+    if ($nav -and -not $SinPausa) {
+      $resultado = ''
+      $guia = Join-Path $PSScriptRoot 'Guia.ps1'
+      if (Test-Path $guia) {
+        Write-Host ''
+        Write-Host "Sigue la flecha en $($nav.Nombre). $(if ($varios) { 'Para saltar este perfil' } else { 'Para quitarla' }), pulsa Enter en esta ventana." -ForegroundColor Green
+        try {
+          # Se descartan teclas pendientes: un Enter atrasado quitaría la guía antes de verla.
+          try { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } } catch { }
+          . $guia
+          $enCarpeta = if ($explorador) { [IntPtr][long]$explorador.HWND } else { [IntPtr]::Zero }
+          $resultado = Show-GuiaExtension $nav $Carpeta -Registro $Bitacora -VentanaNav $ventanaNav -VentanaCarpeta $enCarpeta -Perfil $etiqueta
+          # Ya cargada: la ventana de la carpeta sobra.
+          if ($resultado -in 'listo', 'ya' -and $explorador) { try { $explorador.Quit() } catch { } }
+        } catch {
+          Add-Registro "la guía falló: $($_.Exception.Message)"
+          Write-Host 'No pude mostrar la flecha; sigue los pasos de arriba.' -ForegroundColor Yellow
+        }
+      } else { Add-Registro 'no está Guia.ps1 junto al instalador' }
+      Add-Registro "resultado de la guía: $resultado"
+      # "Ya la tiene" se confirma en los ajustes de ese perfil: la guía pudo ver la tarjeta de otra ventana.
+      if ($perfil -and $resultado -eq 'ya' -and -not (@(Get-Perfiles $nav $Carpeta) | Where-Object { $_.Dir -eq $perfil.Dir -and $_.Tiene })) {
+        $resultado = ''
+        Add-Registro "no confirmado en $($perfil.Dir)"
+      }
+      if ($resultado -eq 'ya') {
+        Write-Host 'Ya aparece cargada aquí. Si la tarjeta es de otra carpeta, pulsa "Quitar" y cárgala de nuevo.' -ForegroundColor Yellow
+      }
+      if ($resultado -notin 'listo', 'ya') { $pendientes += $(if ($perfil) { $perfil.Nombre } else { $nav.Nombre }) }
+      if ($i -lt $perfiles.Count - 1) {
+        if ($resultado -eq 'tiempo') { $pendientes += @($perfiles[($i + 1)..($perfiles.Count - 1)] | ForEach-Object { $_.Nombre }); break }
+        # Se cierra la ventana de este perfil (la que abrió el instalador) antes de seguir con el siguiente:
+        # si quedara abierta, la guía podría confundirla con la del siguiente.
+        if ($ventanaNav -ne [IntPtr]::Zero) { [void][Radian.Ventana]::PostMessage($ventanaNav, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) }
+        if ($explorador) { try { $explorador.Quit() } catch { } }
+        Start-Sleep -Milliseconds 600
+      }
+    }
+  }
+  if ($varios) {
+    Write-Host ''
+    if ($pendientes) {
+      Write-Host "Quedaron sin instalar: $($pendientes -join ', '). Para hacerlos, vuelve a pulsar Instalar y elige Chrome." -ForegroundColor Yellow
+      $resultado = ''
+    } else { Write-Host "Instalada en los $($perfiles.Count) perfiles." -ForegroundColor Green; $resultado = 'listo' }
+  }
+
   Write-Host ''
-  Write-Host "  Otra forma: $cargar En la ventana, pulsa Ctrl+V en el campo de la carpeta y `"Seleccionar carpeta`"."
-  Write-Host '  Si dice "Falta el archivo de manifiesto", elegiste otra carpeta: pulsa Cancelar y arrastra "extension".'
-  Write-Host ''
-  Write-Host "La ruta ya está en el portapapeles: $Carpeta"
-  Write-Host ''
+  Write-Host "La ruta de la carpeta es: $Carpeta"
   if ($conApp) {
-    Write-Host 'Para actualizar, quitarla o usarla en otro navegador: abre "QuietRadianes-Extensión" (icono del escritorio).'
+    Write-Host 'Para actualizar, quitarla o añadirla en otro navegador o perfil: abre "QuietRadianes-Extensión" (icono del escritorio).'
   } else {
     Write-Host 'Para quitarla: Configuración > Aplicaciones > "QuietRadianes-Extensión", o ejecuta Desinstalar.bat.'
     Write-Host 'Para actualizar: ejecuta Actualizar.bat (en la misma carpeta de instalación).'
     Write-Host 'Para usarla en otro navegador: ejecuta Instalar.bat otra vez y elige ese.'
   }
-
-  # 4. Guía con flecha mientras la persona hace sus pasos
-  if ($nav -and -not $SinPausa) {
-    $resultado = ''
-    $guia = Join-Path $PSScriptRoot 'Guia.ps1'
-    if (Test-Path $guia) {
-      Write-Host ''
-      Write-Host "Sigue la flecha en $($nav.Nombre). Para quitarla, pulsa Enter en esta ventana." -ForegroundColor Green
-      try {
-        # Se descartan teclas pendientes: un Enter atrasado quitaría la guía antes de verla.
-        try { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } } catch { }
-        . $guia
-        $enCarpeta = if ($explorador) { [IntPtr][long]$explorador.HWND } else { [IntPtr]::Zero }
-        $resultado = Show-GuiaExtension $nav $Carpeta -Registro $Bitacora -VentanaNav $ventanaNav -VentanaCarpeta $enCarpeta
-        # Ya cargada: la ventana de la carpeta sobra.
-        if ($resultado -eq 'listo' -and $explorador) { try { $explorador.Quit() } catch { } }
-      } catch {
-        Add-Registro "la guía falló: $($_.Exception.Message)"
-        Write-Host 'No pude mostrar la flecha; sigue los pasos de arriba.' -ForegroundColor Yellow
-      }
-    } else { Add-Registro 'no está Guia.ps1 junto al instalador' }
-    Add-Registro "resultado de la guía: $resultado"
-    if ($resultado -eq 'ya') {
-      Write-Host ''
-      Write-Host 'Ya aparece cargada en este navegador. Si la tarjeta es de otra carpeta, pulsa "Quitar" y cárgala de nuevo' -ForegroundColor Yellow
-      Write-Host 'con los pasos de arriba; si no, pulsa la flecha circular (recargar).'
-    }
-    Write-Host ''
-    Write-Host 'Cuando se inicie sesión en la DIAN, el panel aparece en Documentos recibidos.' -ForegroundColor Green
-  }
+  if ($nav -and -not $SinPausa) { Write-Host 'Cuando se inicie sesión en la DIAN, el panel aparece en Documentos recibidos.' -ForegroundColor Green }
   }   # fin de los navegadores que cargan la carpeta
 } catch {
   Write-Host ''

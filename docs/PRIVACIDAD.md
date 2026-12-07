@@ -29,6 +29,10 @@ Si instalaste la extensión con "Cargar sin empaquetar", una vez al día (como m
 
 Al instalar o actualizar en Windows, el programa mira en los ajustes de Chrome, Edge, Brave y Opera de tu usuario **solo la carpeta desde la que cargaron esta extensión**, para poner al día esa copia. No lee historial, contraseñas ni cookies, y no envía nada.
 
+Al instalar se leen además el nombre y la cuenta de cada perfil del navegador, solo para que elijas en cuáles instalar; no se guardan.
+
+Si activas la actualización automática, una tarea de Windows de tu usuario consulta GitHub una vez al día y baja la versión nueva si la hay. Se quita al desinstalar.
+
 ## Permisos
 
 - **Acceso a `https://catalogo-vpfe.dian.gov.co/Document/Received*`**: para mostrar el panel y operar el formulario de esa página.

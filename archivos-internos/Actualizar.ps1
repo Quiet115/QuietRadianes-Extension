@@ -8,10 +8,12 @@ param(
   [switch]$Si,
   [switch]$SinNavegador,   # se pasa al instalador cuando aún no está instalada
   [switch]$SinPausa,
-  [switch]$SoloNavegadores   # lo usa el instalador: solo pone al día lo que carga cada navegador
+  [switch]$SoloNavegadores,   # lo usa el instalador: solo pone al día lo que carga cada navegador
+  [switch]$SoloAutomatica,    # lo usa el instalador: solo ofrece la actualización automática
+  [switch]$Automatico         # la tarea diaria: sin preguntas ni ventana
 )
 $ErrorActionPreference = 'Stop'
-try { $Host.UI.RawUI.WindowTitle = 'QuietRadianes-Extensión: trabajando' } catch { }   # la app la busca por este título
+if (-not $Automatico) { try { $Host.UI.RawUI.WindowTitle = 'QuietRadianes-Extensión: trabajando' } catch { } }   # la app la busca por este título
 $Repo = 'Quiet115/QuietRadianes-Extension'
 $NombreExtension = 'QuietRadianes-Extensión'
 $Carpeta = Join-Path $Destino 'extension'
@@ -80,7 +82,53 @@ function Update-Navegadores {
   Write-Host 'En cada navegador se aplica al abrir Documentos recibidos, o al cerrarlo y abrirlo.'
 }
 
+# La aplicación (.exe) no viene en el ZIP del código: se baja aparte para que no se quede atrás.
+function Update-Aplicacion([version]$version) {
+  $exe = Join-Path $Destino 'QuietRadianes-Extension.exe'
+  if (-not $conApp -or $ZipLocal) { return }
+  try {
+    if ([version](Get-Item $exe).VersionInfo.ProductVersion -ge $version) { return }
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $nuevo = Join-Path $Interno 'aplicacion.nueva'
+    Invoke-WebRequest "https://github.com/$Repo/releases/download/v$version/QuietRadianes-Extension.exe" -OutFile $nuevo -UseBasicParsing
+    $info = (Get-Item $nuevo).VersionInfo
+    if ($info.ProductVersion -ne "$version") { throw "el archivo descargado dice ser la versión $($info.ProductVersion)" }
+    # Una aplicación abierta se puede renombrar, no sobrescribir.
+    $anterior = Join-Path $Interno 'aplicacion.anterior'
+    if (Test-Path $anterior) { Remove-Item $anterior -Force }
+    Move-Item $exe $anterior
+    Move-Item $nuevo $exe
+    Write-Host 'La aplicación también quedó actualizada.' -ForegroundColor Green
+  } catch { Write-Host "No pude actualizar la aplicación (la extensión sí): $($_.Exception.Message)" -ForegroundColor Yellow }
+}
+
+# Tarea diaria de Windows, solo de este usuario. Se pregunta una vez y se recuerda la respuesta.
+$NombreTarea = 'QuietRadianes-Extension actualizar'
+function Set-ActualizacionAutomatica {
+  $exe = Join-Path $Destino 'QuietRadianes-Extension.exe'
+  $reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DescargaRadianDIAN'
+  if (-not (Test-Path $exe) -or -not (Test-Path $reg)) { return }
+  if ([version]((Get-Item $exe).VersionInfo.ProductVersion + '') -lt [version]'1.4.7') { return }   # una aplicación anterior no sabe hacerlo
+  $elegido = (Get-ItemProperty $reg).ActualizarSola
+  if ($null -eq $elegido) {
+    if ($Si) { return }   # sin nadie que conteste no se activa nada
+    Write-Host ''
+    Write-Host '¿Quieres que se actualice sola? Una vez al día, sin ventanas, baja la última versión de GitHub.' -ForegroundColor Yellow
+    $elegido = [int]((Read-Host 'Pulsa Enter para activarlo, o escribe N y Enter').Trim() -notmatch '^[nN]')
+    Set-ItemProperty $reg ActualizarSola $elegido -Type DWord
+  }
+  if (-not $elegido) { return }
+  $argumentos = '--actualizar-solo'
+  if ($Destino -ne (Join-Path $env:LOCALAPPDATA 'DescargaRadian')) { $argumentos = "--destino `"$Destino`" $argumentos" }
+  $accion = New-ScheduledTaskAction -Execute $exe -Argument $argumentos
+  $diario = New-ScheduledTaskTrigger -Daily -At '10:00'
+  $ajustes = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries   # si a las 10 estaba apagado, al encender
+  Register-ScheduledTask -TaskName $NombreTarea -Action $accion -Trigger $diario -Settings $ajustes -Description 'Actualiza QuietRadianes-Extensión desde GitHub.' -Force | Out-Null
+  Write-Host 'Actualización automática activada: no hace falta pulsar Actualizar.' -ForegroundColor Green
+}
+
 if ($SoloNavegadores) { Update-Navegadores; return }
+if ($SoloAutomatica) { Set-ActualizacionAutomatica; return }
 
 function Confirmar($pregunta) {
   if ($Si) { return $true }
@@ -96,6 +144,7 @@ try {
   $actual = if ($instalada) { [version](Get-Content $manifiestoActual -Raw -Encoding UTF8 | ConvertFrom-Json).version } else { [version]'0.0' }
   # Los guiones de la carpeta instalada se mantienen ocultos (las versiones anteriores los dejaban a la vista).
   Get-ChildItem $Destino -Filter *.ps1 -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.Attributes = 'Hidden' }
+  if ($Automatico -and -not $instalada) { return }   # la tarea diaria nunca instala: eso lo decide la persona
   if (-not $instalada) { Write-Host 'En este equipo todavía no está instalada: la descargo y la instalo.' -ForegroundColor Yellow }
   New-Item -ItemType Directory -Path $trabajo -Force | Out-Null
 
@@ -108,7 +157,15 @@ try {
     $cabecera = @{ 'User-Agent' = 'DescargaRadianDIAN-Actualizador' }
     Write-Host "Consultando la última versión en github.com/$Repo ..."
     try {
-      $rel = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest" -Headers $cabecera
+      # La dirección "última versión" redirige a su etiqueta. No se usa la API de GitHub, que solo admite
+      # 60 consultas por hora desde una misma red.
+      $pedido = [Net.HttpWebRequest]::Create("https://github.com/$Repo/releases/latest")
+      $pedido.AllowAutoRedirect = $false
+      $pedido.UserAgent = $cabecera['User-Agent']
+      $respuesta = $pedido.GetResponse()
+      $tag = ("$($respuesta.Headers['Location'])" -split '/tag/', 2)[1]
+      $respuesta.Close()
+      if (-not $tag) { throw 'GitHub no indicó cuál es la última versión.' }
     } catch {
       # Sin internet y sin instalar: sirve la carpeta completa si vino junto a este archivo.
       $local = Join-Path $PSScriptRoot 'Instalar.ps1'
@@ -120,8 +177,7 @@ try {
       }
       throw 'No pude consultar GitHub (sin internet o todavía no hay versiones publicadas).'
     }
-    if ($rel.tag_name -notmatch '^v?\d+(\.\d+){1,3}$') { throw "Etiqueta de versión no válida: $($rel.tag_name)" }
-    $tag = $rel.tag_name
+    if ($tag -notmatch '^v?\d+(\.\d+){1,3}$') { throw "Etiqueta de versión no válida: $tag" }
     if ([version]($tag -replace '^v', '') -le $actual) { Write-Host "Ya tienes la última versión ($actual)."; return }
     $url = "https://github.com/$Repo/archive/refs/tags/$tag.zip"
     $pregunta = if ($instalada) {
@@ -197,13 +253,24 @@ try {
   Write-Host "Listo: versión $nueva instalada (la anterior quedó en $respaldo)." -ForegroundColor Green
 }
   # También con "ya tienes la última versión": algún navegador puede estar usando una copia atrasada.
-  if (-not $cancelado -and -not $yaEnPantalla -and (Test-Path (Join-Path $Carpeta 'manifest.json'))) { Update-Navegadores }
+  if (-not $cancelado -and -not $yaEnPantalla -and (Test-Path (Join-Path $Carpeta 'manifest.json'))) {
+    Update-Navegadores
+    Update-Aplicacion ([version](Get-Content (Join-Path $Carpeta 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version)
+    if (-not $Automatico) { try { Set-ActualizacionAutomatica } catch { Write-Host "No pude activar la actualización automática: $($_.Exception.Message)" -ForegroundColor Yellow } }
+  }
 } catch {
   Write-Host ''
   Write-Host "No se pudo actualizar: $($_.Exception.Message)" -ForegroundColor Red
   $fallo = $true
 } finally {
   if (Test-Path $trabajo) { Remove-Item $trabajo -Recurse -Force -ErrorAction SilentlyContinue }
+}
+if ($Automatico -and (Test-Path $Interno)) {
+  # Una línea por día, para poder saber si está funcionando.
+  $log = Join-Path $Interno 'actualizacion.log'
+  $queda = try { (Get-Content (Join-Path $Carpeta 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version } catch { '?' }
+  $lineas = @(Get-Content $log -Tail 30 -ErrorAction SilentlyContinue) + "$(Get-Date -Format 'yyyy-MM-dd HH:mm')  $(if ($fallo) { 'no se pudo actualizar' } else { 'revisado' }); versión $queda"
+  Set-Content $log $lineas -Encoding UTF8
 }
 if (-not $SinPausa -and -not $yaEnPantalla) { Write-Host ''; Read-Host 'Pulsa Enter para cerrar' | Out-Null }
 if ($fallo) { exit 1 }

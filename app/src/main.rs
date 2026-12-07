@@ -14,6 +14,7 @@ use std::{env, fs};
 include!(concat!(env!("OUT_DIR"), "/archivos.rs"));
 
 const CONSOLA_NUEVA: u32 = 0x0000_0010; // CREATE_NEW_CONSOLE
+const SIN_VENTANA: u32 = 0x0800_0000; // CREATE_NO_WINDOW
 
 const INSTALAR: i32 = 101;
 const ACTUALIZAR: i32 = 102;
@@ -103,16 +104,30 @@ fn ejecutar(nombre: &str, destino: &Path, extra: &[String], esperar: bool) -> Re
     Ok(())
 }
 
-fn main() {
-    ventana::preparar();
-    if !ventana::es_la_unica() {
-        return;
+/// La tarea diaria de Windows: actualiza sin mostrar nada. Si algo falla, se intenta al día siguiente.
+fn actualizar_solo(destino: &Path) {
+    let guion = destino.join("interno\\Actualizar.ps1");
+    if guion.exists() {
+        let mut orden = powershell(&guion, destino);
+        orden.args(["-Si", "-SinPausa", "-Automatico"]).creation_flags(SIN_VENTANA);
+        let _ = orden.status();
     }
+}
+
+fn main() {
     let mut argumentos: Vec<String> = env::args().skip(1).collect();
     let mut destino = env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_default().join("DescargaRadian");
     if argumentos.len() >= 2 && argumentos[0] == "--destino" {
         destino = PathBuf::from(&argumentos[1]);
         argumentos.drain(..2);
+    }
+    if argumentos.first().is_some_and(|a| a == "--actualizar-solo") {
+        actualizar_solo(&destino);
+        return;
+    }
+    ventana::preparar();
+    if !ventana::es_la_unica() {
+        return;
     }
     let instalada = version_instalada(&destino);
     let incluida = version_incluida();

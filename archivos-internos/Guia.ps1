@@ -3,7 +3,7 @@
 # La flecha deja pasar el ratón, así que no estorba.
 
 function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]$Registro,
-  [IntPtr]$VentanaNav = [IntPtr]::Zero, [IntPtr]$VentanaCarpeta = [IntPtr]::Zero) {
+  [IntPtr]$VentanaNav = [IntPtr]::Zero, [IntPtr]$VentanaCarpeta = [IntPtr]::Zero, [string]$Perfil) {
   $ErrorActionPreference = 'Continue'   # un fallo suelto al leer la ventana no debe cortar la guía
   # Cada hecho se anota una sola vez en el registro de instalación.
   $anotado = @{}
@@ -191,6 +191,7 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]
 
   # Coloca el cartel hacia el centro de la ventana y la flecha entre el cartel y el botón.
   function Set-Senal($destino, $ventana, [string]$texto, [string]$detalle, [bool]$teclas) {
+    if ($Perfil) { $texto = "$texto  ($($Perfil -replace ':.*', ''))" }
     $anchoTexto = [Math]::Max(
       [System.Windows.Forms.TextRenderer]::MeasureText($texto, $fTitulo).Width,
       [System.Windows.Forms.TextRenderer]::MeasureText($detalle, $fDetalle).Width)
@@ -273,7 +274,7 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]
         if ($suyo -and (Get-Texto $frente -Clase) -eq '#32770') {
           $reconocida = $true; Add-Nota 'ventana de elegir carpeta reconocida'
           # Ventana de elegir carpeta: la ruta vuelve al portapapeles y se señala el campo.
-          if ($estado.paso -ne 'carpeta') { Set-Clipboard -Value $Carpeta; $estado.paso = 'carpeta' }
+          if ($estado.paso -ne 'carpeta') { try { Set-Clipboard -Value $Carpeta } catch { }; $estado.paso = 'carpeta' }
           # El campo "Carpeta" de esa ventana tiene el identificador 1152 en cualquier idioma.
           $campo = $null
           foreach ($el in (Get-Elementos $frente)) {
@@ -292,7 +293,7 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]
           # Si se eligió otra carpeta (Descargas, por ejemplo), el navegador lo dice: se explica cómo repetir.
           if (Find-Elemento $elementos '(?i)(archivo de manifiesto|manifest file|load manifest)') {
             Add-Nota 'el navegador no encontró el manifiesto: se eligió otra carpeta'
-            if ($estado.paso -ne 'error') { Set-Clipboard -Value $Carpeta; $estado.paso = 'error' }
+            if ($estado.paso -ne 'error') { try { Set-Clipboard -Value $Carpeta } catch { }; $estado.paso = 'error' }
             $primera = $false
             $cancelar = Find-Elemento $elementos '^(Cancelar|Cancel)$'
             $destino = if ($cancelar) { Get-Rect $cancelar } else {

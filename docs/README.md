@@ -92,9 +92,15 @@ Otros botones: **Solo este** (un documento), **Anterior**, **Saltar**, **Nueva l
 
 **Alarma:** si la descarga se detiene y necesita que la mires (o termina con documentos sin bajar), suena una campanita suave cada 20 segundos, parpadea el título de la pestaña y sale una notificación. Se apaga al hacer clic en la página.
 
+## Varios perfiles
+
+Con Chrome, Edge o Brave, si hay más de un perfil el instalador pregunta en cuáles instalar (Enter = todos los que faltan) y repite la guía en cada uno. Todos cargan la misma carpeta, así que **se actualiza una sola vez para todos**: cada perfil toma la versión nueva al abrirlo.
+
 ## Actualizar
 
-Esta instalación **no se actualiza sola**, pero te avisa:
+**Actualización automática (con la aplicación):** el instalador pregunta si quieres activarla. Una vez al día baja la última versión publicada, sin ventanas. Se quita al desinstalar.
+
+Sin ella, te avisa:
 
 - Una vez al día, al abrir la página de Documentos recibidos, la extensión pregunta a GitHub cuál es la última versión publicada. Si hay una nueva, aparece un aviso azul en el panel y una notificación de Windows. Se puede apagar en **Resumen → Avisarme si hay una versión nueva**.
 - Para instalarla, abre **QuietRadianes-Extensión** y pulsa **Actualizar** (con la instalación por ZIP: `Actualizar.bat`). Te pide confirmar, descarga la versión de este repositorio, comprueba que sea esta extensión y reemplaza los archivos. Vale para todos los navegadores: los que cargan la carpeta instalada la comparten, y si alguno la cargó desde otra carpeta, esa copia también se actualiza. La versión anterior queda en `extension.anterior`.
