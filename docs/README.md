@@ -29,11 +29,11 @@ Chrome no deja instalar extensiones de fuera de su tienda sin que la persona dé
 **Con el instalador (Windows, recomendado)**
 
 1. En GitHub, botón verde **Code → Download ZIP**. Descomprime el ZIP completo.
-2. Haz doble clic en **`Instalar.bat`** (no pide permisos de administrador) y **elige tu navegador** en la lista. Entrar elige el predeterminado.
+2. Haz doble clic en **`Instalar.bat`** (es de lo único que tienes que preocuparte: en la carpeta solo están `Instalar.bat`, `Actualizar.bat`, `Desinstalar.bat` y dos carpetas que no hay que abrir) (no pide permisos de administrador) y **elige tu navegador** en la lista. Entrar elige el predeterminado.
 3. El instalador copia la extensión a `%LOCALAPPDATA%\DescargaRadian\extension`, la registra en **Configuración → Aplicaciones** y abre la página de extensiones. No toques el teclado esos segundos.
-4. Sigue la **flecha naranja**, que señala cada paso: activar el modo desarrollador (si ya está activado, se lo salta), pulsar **Cargar descomprimida** y pegar la ruta con **Ctrl+V** antes de **Seleccionar carpeta**. Cuando detecta la extensión, abre la DIAN.
+4. Sigue la **flecha naranja**, que señala cada paso: activar el modo desarrollador (si ya está activado, se lo salta), pulsar **Cargar descomprimida** y pegar la ruta con **Ctrl+V** antes de **Seleccionar carpeta**. Cuando detecta la extensión, avisa de que ya está. El inicio de sesión en la DIAN se hace a mano, como siempre; después, el panel aparece en Documentos recibidos.
 
-La flecha solo mira la ventana del navegador para saber dónde está cada botón: no hace clic ni escribe. Para quitarla, pulsa Entrar en la ventana del instalador. Para usar la extensión en otro navegador, ejecuta `Instalar.bat` otra vez.
+La flecha solo mira la ventana del navegador para saber dónde está cada botón: no hace clic ni escribe. Si no reconoce la página, deja un cartel fijo con los pasos. Para quitarla, pulsa Entrar en la ventana del instalador. Lo ocurrido queda anotado en `%LOCALAPPDATA%\DescargaRadian\instalacion.log`, útil si algo falla (no se envía a ningún sitio). Para usar la extensión en otro navegador, ejecuta `Instalar.bat` otra vez.
 
 Puedes borrar el ZIP y la carpeta descomprimida: la extensión vive en la carpeta que creó el instalador.
 
@@ -41,7 +41,7 @@ Puedes borrar el ZIP y la carpeta descomprimida: la extensión vive en la carpet
 
 1. Descomprime el ZIP en una carpeta que no vayas a borrar ni mover.
 2. Abre `chrome://extensions` (en Edge, `edge://extensions`) y activa **Modo de desarrollador**.
-3. **Cargar extensión sin empaquetar** y elige la carpeta **`extension-chrome`**.
+3. **Cargar extensión sin empaquetar** y elige la carpeta **`archivos-internos/extension-chrome`**.
 
 Chrome puede mostrar un aviso de "extensiones en modo de desarrollador" al abrir; es normal con este tipo de instalación.
 
@@ -72,10 +72,10 @@ Otros botones: **Solo este** (un documento), **Anterior**, **Saltar**, **Nueva l
 Esta instalación **no se actualiza sola**, pero te avisa:
 
 - Una vez al día, al abrir la página de Documentos recibidos, la extensión pregunta a GitHub cuál es la última versión publicada. Si hay una nueva, aparece un aviso azul en el panel y una notificación de Windows. Se puede apagar en **Resumen → Avisarme si hay una versión nueva**.
-- Para instalarla, ejecuta **`Actualizar.bat`** (está en `%LOCALAPPDATA%\DescargaRadian`). Te pide confirmar, descarga la versión de este repositorio, comprueba que sea esta extensión, reemplaza los archivos y abre la DIAN. La versión anterior queda en `extension.anterior`.
+- Para instalarla, ejecuta **`Actualizar.bat`** (está en `%LOCALAPPDATA%\DescargaRadian`). Te pide confirmar, descarga la versión de este repositorio, comprueba que sea esta extensión, reemplaza los archivos. La versión anterior queda en `extension.anterior`.
 - La extensión **se recarga sola** al abrir Documentos recibidos (o al reiniciar el navegador). Si no lo hace, usa el botón **Aplicar ahora** del panel.
-- En un equipo donde **todavía no está instalada**, `Actualizar.bat` la descarga y la instala. Bastan `Actualizar.bat` y `Actualizar.ps1`.
-- Sin internet: `Actualizar.ps1 -ZipLocal C:\ruta\archivo.zip` usa un ZIP ya descargado.
+- En un equipo donde **todavía no está instalada**, `Actualizar.bat` la descarga y la instala. Basta pasar `Actualizar.bat` junto con la carpeta `archivos-internos`.
+- Sin internet: `archivos-internos\Actualizar.ps1 -ZipLocal C:\ruta\archivo.zip` usa un ZIP ya descargado.
 
 Si instalaste a mano, descarga el ZIP nuevo, reemplaza el contenido de tu carpeta y recarga la extensión.
 

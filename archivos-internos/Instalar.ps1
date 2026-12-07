@@ -1,6 +1,6 @@
 ﻿# Instalador de Descarga RADIAN DIAN. No necesita permisos de administrador.
 # Copia la extensión a una carpeta fija, la registra en Configuración > Aplicaciones
-# abre la página de extensiones del navegador y, al final, la DIAN. Chrome exige que los pasos
+# y abre la página de extensiones del navegador con una guía. El navegador exige que los pasos
 # que autorizan la extensión (modo de desarrollador y cargarla) los haga la persona.
 param(
   [string]$Navegador,   # chrome, edge, brave, opera u operagx; si no se indica, se pregunta
@@ -10,6 +10,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $Clave = 'DescargaRadianDIAN'
+$Raiz = Split-Path $PSScriptRoot -Parent   # la carpeta donde están los .bat
 $Origen = Join-Path $PSScriptRoot 'extension-chrome'
 $Carpeta = Join-Path $Destino 'extension'
 
@@ -108,8 +109,14 @@ function Open-PaginaExtensiones($nav, [string[]]$Extra = @()) {
     Start-Sleep -Milliseconds 700
     return $true
   } catch {
+    $script:errorAlAbrir = $_.Exception.Message
     return $false
   }
+}
+
+# Anota lo que pasó en instalacion.log (queda en este equipo; no se envía a ningún sitio).
+function Add-Registro([string]$texto) {
+  try { Add-Content (Join-Path $Destino 'instalacion.log') "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $texto" -Encoding UTF8 } catch { }
 }
 
 try {
@@ -132,10 +139,15 @@ try {
   if (Test-Path $Carpeta) { Remove-Item $Carpeta -Recurse -Force }
   New-Item -ItemType Directory -Path $Carpeta -Force | Out-Null
   Copy-Item (Join-Path $Origen '*') $Carpeta -Recurse -Force
-  foreach ($f in 'Desinstalar.ps1', 'Desinstalar.bat', 'Actualizar.ps1', 'Actualizar.bat') {
-    Copy-Item (Join-Path $PSScriptRoot $f) $Destino -Force
+  # En la carpeta instalada solo se ven los .bat: los guiones quedan ocultos para que no se abran por error.
+  foreach ($f in 'Desinstalar.ps1', 'Actualizar.ps1') {
+    $copia = Join-Path $Destino $f
+    Copy-Item (Join-Path $PSScriptRoot $f) $copia -Force
+    (Get-Item $copia -Force).Attributes = 'Hidden'
   }
+  foreach ($f in 'Desinstalar.bat', 'Actualizar.bat') { Copy-Item (Join-Path $Raiz $f) $Destino -Force }
   Write-Host "Extensión $version copiada a: $Carpeta"
+  Add-Registro "--- instalación $version; Windows $([Environment]::OSVersion.Version); PowerShell $($ExecutionContext.SessionState.LanguageMode); navegador: $($nav.Id)"
 
   # 2. Registrar en Configuración > Aplicaciones (solo para este usuario)
   $reg = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$Clave"
@@ -158,6 +170,7 @@ try {
     Write-Host ''
     Write-Host "Abriendo la página de extensiones en $($nav.Nombre). No toques el teclado unos segundos..."
     $abierta = Open-PaginaExtensiones $nav
+    Add-Registro "página de extensiones abierta sola: $abierta $script:errorAlAbrir"
   }
   Set-Clipboard -Value $Carpeta
 
@@ -185,26 +198,31 @@ try {
   Write-Host 'Para actualizar: ejecuta Actualizar.bat (en la misma carpeta de instalación).'
   Write-Host 'Para usarla en otro navegador: ejecuta Instalar.bat otra vez y elige ese.'
 
-  # 4. Guía con flecha mientras la persona hace sus pasos y, al terminar, abrir la DIAN
+  # 4. Guía con flecha mientras la persona hace sus pasos
   if ($nav -and -not $SinPausa) {
     $resultado = ''
     $guia = Join-Path $PSScriptRoot 'Guia.ps1'
     if (Test-Path $guia) {
       Write-Host ''
       Write-Host "Sigue la flecha en $($nav.Nombre). Para quitarla, pulsa Entrar en esta ventana." -ForegroundColor Green
-      try { . $guia; $resultado = Show-GuiaExtension $nav $Carpeta } catch { Write-Host 'No pude mostrar la flecha; sigue los pasos de arriba.' }
-    }
+      try {
+        # Se descartan teclas pendientes: un Entrar atrasado quitaría la guía antes de verla.
+        try { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } } catch { }
+        . $guia
+        $resultado = Show-GuiaExtension $nav $Carpeta -Registro (Join-Path $Destino 'instalacion.log')
+      } catch {
+        Add-Registro "la guía falló: $($_.Exception.Message)"
+        Write-Host 'No pude mostrar la flecha; sigue los pasos de arriba.' -ForegroundColor Yellow
+      }
+    } else { Add-Registro 'no está Guia.ps1 junto al instalador' }
+    Add-Registro "resultado de la guía: $resultado"
     if ($resultado -eq 'ya') {
       Write-Host ''
       Write-Host 'Ya aparece cargada en este navegador. Si la tarjeta es de otra carpeta, pulsa "Quitar" y cárgala de nuevo' -ForegroundColor Yellow
       Write-Host 'con los pasos de arriba; si no, pulsa la flecha circular (recargar).'
     }
-    if ($resultado -ne 'listo') {
-      Write-Host ''
-      Read-Host "Cuando la extensión aparezca en la lista, pulsa Entrar y abro la DIAN en $($nav.Nombre)" | Out-Null
-    }
-    Start-Process $nav.Ruta 'https://catalogo-vpfe.dian.gov.co/Document/Received'
-    $SinPausa = $true
+    Write-Host ''
+    Write-Host 'Cuando se inicie sesión en la DIAN, el panel aparece en Documentos recibidos.' -ForegroundColor Green
   }
 } catch {
   Write-Host ''

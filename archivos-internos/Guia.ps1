@@ -2,8 +2,15 @@
 # Solo MIRA la ventana del navegador (para saber dónde está cada botón); nunca hace clic ni escribe.
 # La flecha deja pasar el ratón, así que no estorba.
 
-function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10) {
+function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10, [string]$Registro) {
   $ErrorActionPreference = 'Continue'   # un fallo suelto al leer la ventana no debe cortar la guía
+  # Cada hecho se anota una sola vez en el registro de instalación.
+  $anotado = @{}
+  function Add-Nota([string]$texto) {
+    if (-not $Registro -or $anotado[$texto]) { return }
+    $anotado[$texto] = $true
+    try { Add-Content $Registro "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  guía: $texto" -Encoding UTF8 } catch { }
+  }
   Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
   if (-not ('Radian.Guia' -as [type])) {
     Add-Type -Namespace Radian -Name Guia -MemberDefinition @'
@@ -178,6 +185,26 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10) {
   }
   function Hide-Senal { [void][Radian.Guia]::ShowWindow($h, 0); $estado.cartel = $null }
 
+  # Cartel fijo, sin flecha, para cuando no se reconoce la página: así siempre se ve qué hacer.
+  function Set-CartelFijo {
+    $texto = "En $($nav.Nombre) abre $($nav.Url)"
+    $detalle = '1. Modo desarrollador   2. Cargar descomprimida   3. Ctrl + V'
+    $ancho = [Math]::Max(360, 40 + [Math]::Max(
+        [System.Windows.Forms.TextRenderer]::MeasureText($texto, $fTitulo).Width,
+        [System.Windows.Forms.TextRenderer]::MeasureText($detalle, $fDetalle).Width))
+    $zona = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    $cartel = New-Object System.Drawing.Rectangle(($zona.Right - $ancho - 24), ($zona.Bottom - 94 - 24), $ancho, 94)
+    $marco = $cartel
+    $marco.Inflate(8, 8)
+    $estado.texto = $texto; $estado.detalle = $detalle; $estado.teclas = $false
+    $estado.punta = $null; $estado.cartel = $cartel; $estado.origen = $marco.Location
+    [void][Radian.Guia]::SetWindowPos($h, [IntPtr](-1), $marco.X, $marco.Y, $marco.Width, $marco.Height, 0x0050)
+    Add-Nota "cartel fijo en $($cartel.X),$($cartel.Y) $($cartel.Width)x$($cartel.Height)"
+  }
+
+  Add-Nota "en marcha; pantalla $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width)x$([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height), $([System.Windows.Forms.Screen]::AllScreens.Count) monitor(es)"
+  $inicio = Get-Date
+  $reconocida = $false
   $fin = (Get-Date).AddMinutes($Minutos)
   $revisar = [DateTime]::MinValue
   $sinPistas = $null
@@ -198,6 +225,7 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10) {
         $ventana = New-Object System.Drawing.Rectangle($rc.Left, $rc.Top, ($rc.Right - $rc.Left), ($rc.Bottom - $rc.Top))
 
         if ($suyo -and (Get-Texto $frente -Clase) -eq '#32770') {
+          $reconocida = $true; Add-Nota 'ventana de elegir carpeta reconocida'
           # Ventana de elegir carpeta: la ruta vuelve al portapapeles y se señala el campo.
           if ($estado.paso -ne 'carpeta') { Set-Clipboard -Value $Carpeta; $estado.paso = 'carpeta' }
           # El campo "Carpeta" de esa ventana tiene el identificador 1152 en cualquier idioma.
@@ -213,11 +241,12 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10) {
           Set-Senal $destino $ventana 'Pega aquí la ruta' 'Después pulsa "Seleccionar carpeta".' $true
         }
         elseif ($suyo -and (Get-Texto $frente) -match '(?i)extens') {
+          $reconocida = $true; Add-Nota 'página de extensiones reconocida'
           $elementos = Get-Elementos $frente
           $tarjeta = Find-Elemento $elementos '^Descarga RADIAN DIAN$'
           if ($tarjeta) {
             if ($primera) { return 'ya' }
-            Set-Senal (Get-Rect $tarjeta) $ventana '¡Listo! Ya está instalada' 'Voy a abrir la DIAN.' $false
+            Set-Senal (Get-Rect $tarjeta) $ventana '¡Listo! Ya está instalada' 'Ya puedes cerrar la ventana del instalador.' $false
             $estado.paso = 'listo'
             $hasta = (Get-Date).AddSeconds(3)
             while ((Get-Date) -lt $hasta) { $estado.fase += 0.25; $form.Invalidate(); [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30 }
@@ -227,9 +256,11 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10) {
           $boton = Find-Elemento $elementos $rxCargar
           $interruptor = Find-Elemento $elementos $rxModo
           if ($boton) {
+            Add-Nota 'botón Cargar localizado'
             $estado.paso = 'cargar'
             Set-Senal (Get-Rect $boton) $ventana "Pulsa `"$($boton.Name)`"" 'La ruta de la carpeta ya está copiada.' $false
           } elseif ($interruptor) {
+            Add-Nota 'interruptor de desarrollador localizado'
             $estado.paso = 'modo'
             Set-Senal (Get-Rect $interruptor) $ventana 'Activa el modo desarrollador' 'Haz clic en este interruptor.' $false
           } else {
@@ -248,6 +279,7 @@ function Show-GuiaExtension($nav, [string]$Carpeta, [int]$Minutos = 10) {
             }
           }
         }
+        elseif (-not $reconocida -and ((Get-Date) - $inicio).TotalSeconds -gt 8) { Set-CartelFijo }
         else { Hide-Senal }
       }
 

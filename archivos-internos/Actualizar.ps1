@@ -1,12 +1,12 @@
 ﻿# Actualizador de Descarga RADIAN DIAN: baja la última versión publicada en GitHub y reemplaza
 # los archivos de la carpeta de instalación. Después, la extensión te ofrece "Aplicar ahora"
-# se recarga sola la próxima vez que abras la DIAN (o al reiniciar el navegador).
+# se recarga sola la próxima vez que se abra Documentos recibidos (o al reiniciar el navegador).
 # Si en este equipo todavía no está instalada, la descarga y la instala.
 param(
   [string]$Destino = (Join-Path $env:LOCALAPPDATA 'DescargaRadian'),
   [string]$ZipLocal,   # opcional: actualizar desde un ZIP ya descargado (sin internet)
   [switch]$Si,
-  [switch]$SinNavegador,
+  [switch]$SinNavegador,   # se pasa al instalador cuando aún no está instalada
   [switch]$SinPausa
 )
 $ErrorActionPreference = 'Stop'
@@ -27,6 +27,8 @@ try {
   $manifiestoActual = Join-Path $Carpeta 'manifest.json'
   $instalada = Test-Path $manifiestoActual
   $actual = if ($instalada) { [version](Get-Content $manifiestoActual -Raw -Encoding UTF8 | ConvertFrom-Json).version } else { [version]'0.0' }
+  # Los guiones de la carpeta instalada se mantienen ocultos (las versiones anteriores los dejaban a la vista).
+  Get-ChildItem $Destino -Filter *.ps1 -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.Attributes = 'Hidden' }
   if (-not $instalada) { Write-Host 'En este equipo todavía no está instalada: la descargo y la instalo.' -ForegroundColor Yellow }
   New-Item -ItemType Directory -Path $trabajo -Force | Out-Null
 
@@ -98,26 +100,29 @@ try {
     Move-Item $respaldo $Carpeta
     throw
   }
-  # Scripts de la raíz del ZIP (el propio Actualizar.ps1 va al final)
-  $raiz = $man.Directory.Parent.FullName
-  foreach ($f in 'Desinstalar.ps1', 'Desinstalar.bat', 'Actualizar.bat', 'Actualizar.ps1') {
-    $origen = Join-Path $raiz $f
-    if (Test-Path $origen) { Copy-Item $origen $Destino -Force }
+  # Guiones (junto a la extensión dentro del ZIP) y .bat (en la raíz del ZIP). El propio Actualizar.ps1 va al final.
+  $guiones = $man.Directory.Parent.FullName
+  foreach ($f in 'Desinstalar.ps1', 'Actualizar.ps1') {
+    $origen = Join-Path $guiones $f
+    if (Test-Path $origen) {
+      $copia = Join-Path $Destino $f
+      Copy-Item $origen $copia -Force
+      (Get-Item $copia -Force).Attributes = 'Hidden'
+    }
+  }
+  # Actualizar.bat solo se copia si falta: es el que se está ejecutando y no conviene cambiarlo por debajo.
+  foreach ($f in 'Desinstalar.bat', 'Actualizar.bat') {
+    $origen = Join-Path (Split-Path $guiones -Parent) $f
+    $copia = Join-Path $Destino $f
+    if ((Test-Path $origen) -and ($f -ne 'Actualizar.bat' -or -not (Test-Path $copia))) { Copy-Item $origen $copia -Force }
   }
   $reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DescargaRadianDIAN'
   if (Test-Path $reg) { Set-ItemProperty $reg DisplayVersion "$nueva" }
 
   Write-Host ''
   Write-Host "Listo: versión $nueva instalada (la anterior quedó en $respaldo)." -ForegroundColor Green
-  Write-Host 'No tienes que hacer nada más: la extensión se recarga sola cuando abras la DIAN'
-  Write-Host '(o al cerrar y volver a abrir el navegador).'
-
-  # Abrir la DIAN en el navegador elegido al instalar, para que se aplique ya
-  $guardado = Get-ItemProperty $reg -ErrorAction SilentlyContinue
-  if (-not $SinNavegador -and $guardado.NavegadorRuta -and (Test-Path $guardado.NavegadorRuta)) {
-    Write-Host "Abriendo la DIAN en $($guardado.NavegadorNombre)..."
-    Start-Process $guardado.NavegadorRuta 'https://catalogo-vpfe.dian.gov.co/Document/Received'
-  }
+  Write-Host 'No tienes que hacer nada más: la extensión se recarga sola cuando se abra Documentos recibidos'
+  Write-Host 'en la DIAN (o al cerrar y volver a abrir el navegador).'
 }
 } catch {
   Write-Host ''
