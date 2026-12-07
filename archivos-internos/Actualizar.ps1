@@ -7,7 +7,8 @@ param(
   [string]$ZipLocal,   # opcional: actualizar desde un ZIP ya descargado (sin internet)
   [switch]$Si,
   [switch]$SinNavegador,   # se pasa al instalador cuando aún no está instalada
-  [switch]$SinPausa
+  [switch]$SinPausa,
+  [switch]$SoloNavegadores   # lo usa el instalador: solo pone al día lo que carga cada navegador
 )
 $ErrorActionPreference = 'Stop'
 try { $Host.UI.RawUI.WindowTitle = 'QuietRadianes-Extensión: trabajando' } catch { }   # la app la busca por este título
@@ -17,6 +18,69 @@ $Carpeta = Join-Path $Destino 'extension'
 $Interno = Join-Path $Destino 'interno'
 $conApp = Test-Path (Join-Path $Destino 'QuietRadianes-Extension.exe')   # carpeta ordenada por la aplicación
 $trabajo = Join-Path ([IO.Path]::GetTempPath()) ('radian-' + [Guid]::NewGuid().ToString('N'))
+
+# Cada navegador anota de qué carpeta cargó la extensión. Si alguno usa otra copia (un ZIP descomprimido
+# en Descargas, por ejemplo), no se enteraría de las versiones nuevas. De los ajustes de cada navegador
+# solo se leen esas rutas, y no se envía nada.
+function Get-CopiasCargadas {
+  $sitios = [ordered]@{
+    'Google Chrome'  = "$env:LOCALAPPDATA\Google\Chrome\User Data"
+    'Microsoft Edge' = "$env:LOCALAPPDATA\Microsoft\Edge\User Data"
+    'Brave'          = "$env:LOCALAPPDATA\BraveSoftware\Brave-Browser\User Data"
+    'Opera'          = "$env:APPDATA\Opera Software\Opera Stable"
+    'Opera GX'       = "$env:APPDATA\Opera Software\Opera GX Stable"
+  }
+  foreach ($navegador in $sitios.Keys) {
+    $perfiles = @($sitios[$navegador]) + @(Get-ChildItem $sitios[$navegador] -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -eq 'Default' -or $_.Name -like 'Profile *' } | ForEach-Object { $_.FullName })
+    $vistas = @{}
+    foreach ($perfil in $perfiles) {
+      foreach ($archivo in 'Secure Preferences', 'Preferences') {
+        try { $texto = [IO.File]::ReadAllText((Join-Path $perfil $archivo)) } catch { continue }
+        # Solo rutas completas: las extensiones de la tienda se anotan con rutas relativas.
+        foreach ($m in [regex]::Matches($texto, '"path":"((?:[A-Za-z]:|\\\\\\\\)(?:[^"\\]|\\.)*)"')) {
+          try {
+            $ruta = [regex]::Unescape($m.Groups[1].Value).TrimEnd('\')
+            if ($vistas[$ruta]) { continue }
+            $vistas[$ruta] = $true
+            $datos = Get-Content (Join-Path $ruta 'manifest.json') -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json
+            if ($datos.name -in $NombreExtension, 'Descarga RADIAN DIAN') {
+              [pscustomobject]@{ Navegador = $navegador; Ruta = $ruta; Version = [version]$datos.version }
+            }
+          } catch { }
+        }
+      }
+    }
+  }
+}
+
+# Pone al día las copias que usen los navegadores de este equipo y dice cómo quedó cada una.
+function Update-Navegadores {
+  $version = [version](Get-Content (Join-Path $Carpeta 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version
+  $copias = @(Get-CopiasCargadas)
+  Write-Host ''
+  if (-not $copias) {
+    Write-Host 'No la veo cargada en ningún navegador de este equipo. Para añadirla: "Instalar en otro navegador".'
+    return
+  }
+  Write-Host 'En los navegadores de este equipo:'
+  foreach ($c in $copias) {
+    if ($c.Ruta -eq $Carpeta.TrimEnd('\')) { Write-Host "  $($c.Navegador): versión $version." -ForegroundColor Green; continue }
+    $d = $c.Ruta
+    while ($d -and -not (Test-Path (Join-Path $d '.git'))) { $d = Split-Path $d -Parent }
+    if ($d) { Write-Host "  $($c.Navegador): la carga de una carpeta de código ($($c.Ruta)); no la toco."; continue }
+    try {
+      $suya = [version](Get-Content (Join-Path $c.Ruta 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version
+      if ($suya -lt $version) { Copy-Item (Join-Path $Carpeta '*') $c.Ruta -Recurse -Force }
+      Write-Host "  $($c.Navegador): versión $(if ($suya -lt $version) { $version } else { $suya }), en otra carpeta ($($c.Ruta))." -ForegroundColor Green
+    } catch {
+      Write-Host "  $($c.Navegador): no pude actualizar $($c.Ruta): $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+  }
+  Write-Host 'En cada navegador se aplica al abrir Documentos recibidos, o al cerrarlo y abrirlo.'
+}
+
+if ($SoloNavegadores) { Update-Navegadores; return }
 
 function Confirmar($pregunta) {
   if ($Si) { return $true }
@@ -65,7 +129,7 @@ try {
       "Se descargará de $url y reemplazará los archivos instalados. ¿Continuar? (S/N)"
     } else { "Se descargará de $url y se instalará en este equipo. ¿Continuar? (S/N)" }
     if (-not (Confirmar $pregunta)) {
-      Write-Host 'Cancelado, no se cambió nada.'; return
+      Write-Host 'Cancelado, no se cambió nada.'; $script:cancelado = $true; return
     }
     $zip = Join-Path $trabajo 'nueva.zip'
     Invoke-WebRequest $url -OutFile $zip -UseBasicParsing -Headers $cabecera
@@ -88,7 +152,7 @@ try {
     return
   }
   if ($ZipLocal -and -not (Confirmar "El ZIP trae la versión $nueva (tienes la $actual). ¿Reemplazar los archivos instalados? (S/N)")) {
-    Write-Host 'Cancelado, no se cambió nada.'; return
+    Write-Host 'Cancelado, no se cambió nada.'; $script:cancelado = $true; return
   }
 
   # Reemplazar, con copia de seguridad de la versión anterior
@@ -131,9 +195,9 @@ try {
 
   Write-Host ''
   Write-Host "Listo: versión $nueva instalada (la anterior quedó en $respaldo)." -ForegroundColor Green
-  Write-Host 'No tienes que hacer nada más: la extensión se recarga sola cuando se abra Documentos recibidos'
-  Write-Host 'en la DIAN (o al cerrar y volver a abrir el navegador).'
 }
+  # También con "ya tienes la última versión": algún navegador puede estar usando una copia atrasada.
+  if (-not $cancelado -and -not $yaEnPantalla -and (Test-Path (Join-Path $Carpeta 'manifest.json'))) { Update-Navegadores }
 } catch {
   Write-Host ''
   Write-Host "No se pudo actualizar: $($_.Exception.Message)" -ForegroundColor Red

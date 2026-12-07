@@ -25,6 +25,10 @@ Si instalaste la extensión con "Cargar sin empaquetar", una vez al día (como m
 - No guarda el contenido de los documentos descargados.
 - No marca ni resuelve la verificación de Cloudflare.
 
+## El actualizador
+
+Al instalar o actualizar en Windows, el programa mira en los ajustes de Chrome, Edge, Brave y Opera de tu usuario **solo la carpeta desde la que cargaron esta extensión**, para poner al día esa copia. No lee historial, contraseñas ni cookies, y no envía nada.
+
 ## Permisos
 
 - **Acceso a `https://catalogo-vpfe.dian.gov.co/Document/Received*`**: para mostrar el panel y operar el formulario de esa página.

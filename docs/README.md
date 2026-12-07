@@ -95,7 +95,7 @@ Otros botones: **Solo este** (un documento), **Anterior**, **Saltar**, **Nueva l
 Esta instalación **no se actualiza sola**, pero te avisa:
 
 - Una vez al día, al abrir la página de Documentos recibidos, la extensión pregunta a GitHub cuál es la última versión publicada. Si hay una nueva, aparece un aviso azul en el panel y una notificación de Windows. Se puede apagar en **Resumen → Avisarme si hay una versión nueva**.
-- Para instalarla, abre **QuietRadianes-Extensión** y pulsa **Actualizar** (con la instalación por ZIP: `Actualizar.bat`). Te pide confirmar, descarga la versión de este repositorio, comprueba que sea esta extensión y reemplaza los archivos. La versión anterior queda en `extension.anterior`.
+- Para instalarla, abre **QuietRadianes-Extensión** y pulsa **Actualizar** (con la instalación por ZIP: `Actualizar.bat`). Te pide confirmar, descarga la versión de este repositorio, comprueba que sea esta extensión y reemplaza los archivos. Vale para todos los navegadores: los que cargan la carpeta instalada la comparten, y si alguno la cargó desde otra carpeta, esa copia también se actualiza. La versión anterior queda en `extension.anterior`.
 - La extensión **se recarga sola** al abrir Documentos recibidos (o al reiniciar el navegador). Si no lo hace, usa el botón **Aplicar ahora** del panel.
 - En un equipo donde **todavía no está instalada**, `Actualizar.bat` la descarga y la instala. Basta pasar `Actualizar.bat` junto con la carpeta `archivos-internos`.
 - Sin internet: `archivos-internos\Actualizar.ps1 -ZipLocal C:\ruta\archivo.zip` usa un ZIP ya descargado.

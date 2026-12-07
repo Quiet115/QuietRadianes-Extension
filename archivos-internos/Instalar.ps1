@@ -234,6 +234,8 @@ try {
     foreach ($f in 'Desinstalar.bat', 'Actualizar.bat') { Copy-Item (Join-Path $Raiz $f) $Destino -Force }
   }
   Write-Host "Extensión $version copiada a: $Carpeta"
+  # Si algún navegador la tenía cargada desde otra carpeta, esa copia también se pone al día.
+  try { & (Join-Path $PSScriptRoot 'Actualizar.ps1') -Destino $Destino -SoloNavegadores } catch { }
   Add-Registro "--- instalación $version; Windows $([Environment]::OSVersion.Version); PowerShell $($ExecutionContext.SessionState.LanguageMode); navegador: $($nav.Id)"
 
   # 2. Registrar en Configuración > Aplicaciones (solo para este usuario)

@@ -606,6 +606,11 @@
     }).catch(() => {});
   }
 
+  // Una pestaña que ya estaba abierta se entera de la versión nueva al volver a ella.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !corriendo && !ocupado) buscarActualizacion();
+  });
+
   // ---------- Arranque ----------
   chrome.storage.local.get(CLAVE_AVISAR).then((d) => { casillaAviso.checked = d[CLAVE_AVISAR] !== false; });
   buscarActualizacion();
