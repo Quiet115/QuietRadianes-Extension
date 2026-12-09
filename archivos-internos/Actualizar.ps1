@@ -83,6 +83,34 @@ function Update-Navegadores {
   Write-Host 'En cada navegador se aplica al abrir Documentos recibidos, o al cerrarlo y abrirlo.'
 }
 
+
+# Baja un archivo probando varios caminos, porque en algunas redes no se llega a todos los servidores de GitHub
+# (los archivos de las versiones se sirven desde otro servidor que algunas redes bloquean). Si ninguno sirve, el
+# mensaje dice cuál falló y por qué.
+function Get-Archivo([string[]]$direcciones, [string]$destino, [int]$minimo = 20000) {
+  $fallos = @()
+  $curl = Join-Path $env:SystemRoot 'System32\curl.exe'
+  foreach ($u in $direcciones) {
+    $servidor = ([uri]$u).Host
+    if (Test-Path $destino) { Remove-Item $destino -Force -ErrorAction SilentlyContinue }
+    try {
+      Invoke-WebRequest $u -OutFile $destino -UseBasicParsing -Headers @{ 'User-Agent' = 'QuietRadianes' } -TimeoutSec 120
+      if ((Get-Item $destino).Length -ge $minimo) { return }
+      $fallos += "${servidor}: llegó un archivo demasiado pequeño"
+    } catch { $fallos += "${servidor}: $($_.Exception.Message)" }
+    # Otro programa de red de Windows: a veces pasa donde PowerShell no.
+    if (Test-Path $curl) {
+      if (Test-Path $destino) { Remove-Item $destino -Force -ErrorAction SilentlyContinue }
+      try {
+        $p = Start-Process $curl -ArgumentList @('-L', '--fail', '--silent', '--ssl-no-revoke', '--max-time', '120', '-o', "`"$destino`"", "`"$u`"") -Wait -PassThru -WindowStyle Hidden
+        if ($p.ExitCode -eq 0 -and (Test-Path $destino) -and (Get-Item $destino).Length -ge $minimo) { return }
+        $fallos += "$servidor (curl): código $($p.ExitCode)"
+      } catch { $fallos += "$servidor (curl): $($_.Exception.Message)" }
+    }
+  }
+  throw "No pude descargar la versión nueva. Probé: $($fallos -join ' | '). Si en el navegador de este equipo sí abre github.com, descarga a mano el instalador de la última versión y ábrelo; si no, esta red bloquea GitHub."
+}
+
 # La aplicación (.exe) no viene en el ZIP del código: se baja aparte para que no se quede atrás.
 function Update-Aplicacion([version]$version) {
   $exe = Join-Path $Destino 'QuietRadianes-Extension.exe'
@@ -91,7 +119,7 @@ function Update-Aplicacion([version]$version) {
     if ([version](Get-Item $exe).VersionInfo.ProductVersion -ge $version) { return }
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $nuevo = Join-Path $Interno 'aplicacion.nueva'
-    Invoke-WebRequest "https://github.com/$Repo/releases/download/v$version/QuietRadianes-Extension.exe" -OutFile $nuevo -UseBasicParsing
+    Get-Archivo @("https://github.com/$Repo/releases/download/v$version/QuietRadianes-Extension.exe") $nuevo 100000
     $info = (Get-Item $nuevo).VersionInfo
     if ($info.ProductVersion -ne "$version") { throw "el archivo descargado dice ser la versión $($info.ProductVersion)" }
     # Una aplicación abierta se puede renombrar, no sobrescribir.
@@ -191,7 +219,7 @@ try {
       Write-Host 'Cancelado, no se cambió nada.'; $script:cancelado = $true; return
     }
     $zip = Join-Path $trabajo 'nueva.zip'
-    Invoke-WebRequest $url -OutFile $zip -UseBasicParsing -Headers $cabecera
+    Get-Archivo @($url, "https://github.com/$Repo/archive/refs/tags/$tag.zip") $zip
   }
 
   # Mirar qué trae el ZIP antes de tocar nada
