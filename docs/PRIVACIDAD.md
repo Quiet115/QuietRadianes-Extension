@@ -31,7 +31,7 @@ Al instalar o actualizar en Windows, el programa mira en los ajustes de Chrome, 
 
 Al instalar se leen además el nombre y la cuenta de cada perfil del navegador, solo para que elijas en cuáles instalar; no se guardan.
 
-Si activas la actualización automática, una tarea de Windows de tu usuario consulta GitHub una vez al día y baja la versión nueva si la hay. Se quita al desinstalar.
+La actualización automática viene activada: una tarea de Windows de tu usuario consulta GitHub una vez al día y baja la versión nueva si la hay. Se desactiva desde el menú del programa y se quita al desinstalar.
 
 ## Permisos
 

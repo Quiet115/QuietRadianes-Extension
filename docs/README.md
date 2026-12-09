@@ -98,7 +98,7 @@ Con Chrome, Edge o Brave, si hay más de un perfil el instalador pregunta en cu�
 
 ## Actualizar
 
-**Actualización automática (con la aplicación):** el instalador pregunta si quieres activarla. Una vez al día baja la última versión publicada, sin ventanas. Se quita al desinstalar.
+**Actualización automática (con la aplicación):** viene activada. Una vez al día baja la última versión publicada, sin ventanas. Se desactiva desde el menú del programa y se quita al desinstalar.
 
 Sin ella, te avisa:
 

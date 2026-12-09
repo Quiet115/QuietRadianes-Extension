@@ -146,6 +146,13 @@ pub fn es_la_unica() -> bool {
     false
 }
 
+/// Un mensaje informativo (sin el triángulo de advertencia).
+pub fn informar(texto: &str) {
+    let (texto, titulo) = (ancho(texto), ancho(TITULO));
+    // MB_ICONINFORMATION | MB_SETFOREGROUND
+    unsafe { MessageBoxW(0, texto.as_ptr(), titulo.as_ptr(), 0x40 | 0x10000) };
+}
+
 pub fn avisar(texto: &str) {
     let (texto, titulo) = (ancho(texto), ancho(TITULO));
     // MB_ICONWARNING | MB_SETFOREGROUND

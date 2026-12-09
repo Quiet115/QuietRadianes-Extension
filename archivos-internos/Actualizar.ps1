@@ -10,7 +10,8 @@ param(
   [switch]$SinPausa,
   [switch]$SoloNavegadores,   # lo usa el instalador: solo pone al día lo que carga cada navegador
   [switch]$SoloAutomatica,    # lo usa el instalador: solo ofrece la actualización automática
-  [switch]$Automatico         # la tarea diaria: sin preguntas ni ventana
+  [switch]$Automatico,        # la tarea diaria: sin preguntas ni ventana
+  [ValidateSet('', 'Si', 'No')][string]$Automatica = ''   # lo usa el menú: activa o desactiva la actualización automática
 )
 $ErrorActionPreference = 'Stop'
 if (-not $Automatico) { try { $Host.UI.RawUI.WindowTitle = 'QuietRadianes-Extensión: trabajando' } catch { } }   # la app la busca por este título
@@ -102,33 +103,34 @@ function Update-Aplicacion([version]$version) {
   } catch { Write-Host "No pude actualizar la aplicación (la extensión sí): $($_.Exception.Message)" -ForegroundColor Yellow }
 }
 
-# Tarea diaria de Windows, solo de este usuario. Se pregunta una vez y se recuerda la respuesta.
+# Tarea diaria de Windows, solo de este usuario. Viene activada; solo queda apagada si la persona la apaga
+# (desde el menú del programa). Esa decisión se recuerda en el registro de Windows.
 $NombreTarea = 'QuietRadianes-Extension actualizar'
-function Set-ActualizacionAutomatica {
+function Set-ActualizacionAutomatica([string]$forzar = '') {
   $exe = Join-Path $Destino 'QuietRadianes-Extension.exe'
   $reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DescargaRadianDIAN'
   if (-not (Test-Path $exe) -or -not (Test-Path $reg)) { return }
+  if ($forzar -eq 'No') {
+    Set-ItemProperty $reg ActualizarSola 0 -Type DWord
+    Get-ScheduledTask -TaskName $NombreTarea -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false
+    return
+  }
   if ([version]((Get-Item $exe).VersionInfo.ProductVersion + '') -lt [version]'1.4.7') { return }   # una aplicación anterior no sabe hacerlo
   $elegido = (Get-ItemProperty $reg).ActualizarSola
-  if ($null -eq $elegido) {
-    if ($Si) { return }   # sin nadie que conteste no se activa nada
-    Write-Host ''
-    Write-Host '¿Quieres que se actualice sola? Una vez al día, sin ventanas, baja la última versión de GitHub.' -ForegroundColor Yellow
-    $elegido = [int]((Read-Host 'Pulsa Enter para activarlo, o escribe N y Enter').Trim() -notmatch '^[nN]')
-    Set-ItemProperty $reg ActualizarSola $elegido -Type DWord
-  }
-  if (-not $elegido) { return }
+  if ($forzar -ne 'Si' -and $null -ne $elegido -and [int]$elegido -eq 0) { return }   # la persona la apagó
+  Set-ItemProperty $reg ActualizarSola 1 -Type DWord
   $argumentos = '--actualizar-solo'
   if ($Destino -ne (Join-Path $env:LOCALAPPDATA 'DescargaRadian')) { $argumentos = "--destino `"$Destino`" $argumentos" }
   $accion = New-ScheduledTaskAction -Execute $exe -Argument $argumentos
   $diario = New-ScheduledTaskTrigger -Daily -At '10:00'
   $ajustes = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries   # si a las 10 estaba apagado, al encender
   Register-ScheduledTask -TaskName $NombreTarea -Action $accion -Trigger $diario -Settings $ajustes -Description 'Actualiza QuietRadianes-Extensión desde GitHub.' -Force | Out-Null
-  Write-Host 'Actualización automática activada: no hace falta pulsar Actualizar.' -ForegroundColor Green
+  Write-Host 'Actualización automática activada: no hace falta pulsar Actualizar (se cambia desde el menú del programa).' -ForegroundColor Green
 }
 
 if ($SoloNavegadores) { Update-Navegadores; return }
 if ($SoloAutomatica) { Set-ActualizacionAutomatica; return }
+if ($Automatica) { Set-ActualizacionAutomatica $Automatica; return }
 
 function Confirmar($pregunta) {
   if ($Si) { return $true }
@@ -257,7 +259,7 @@ try {
   if (-not $cancelado -and -not $yaEnPantalla -and (Test-Path (Join-Path $Carpeta 'manifest.json'))) {
     Update-Navegadores
     Update-Aplicacion ([version](Get-Content (Join-Path $Carpeta 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version)
-    if (-not $Automatico) { try { Set-ActualizacionAutomatica } catch { Write-Host "No pude activar la actualización automática: $($_.Exception.Message)" -ForegroundColor Yellow } }
+    if (-not $Automatico -and -not $SinPausa) { try { Set-ActualizacionAutomatica } catch { Write-Host "No pude activar la actualización automática: $($_.Exception.Message)" -ForegroundColor Yellow } }
   }
 } catch {
   Write-Host ''

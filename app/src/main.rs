@@ -20,6 +20,7 @@ const INSTALAR: i32 = 101;
 const ACTUALIZAR: i32 = 102;
 const ABRIR: i32 = 103;
 const DESINSTALAR: i32 = 104;
+const AUTOMATICA: i32 = 105;
 
 /// "1.3.1" -> [1, 3, 1], para comparar versiones.
 fn numeros(version: &str) -> Vec<u32> {
@@ -76,7 +77,7 @@ fn powershell(guion: &Path, destino: &Path) -> Command {
 /// Si lo instalado es más nuevo que lo que trae este .exe (porque se actualizó después), usa los
 /// guiones instalados: así un archivo viejo nunca pisa una versión posterior. Para instalar la misma
 /// versión usa los suyos, y así repara archivos borrados.
-fn ejecutar(nombre: &str, destino: &Path, extra: &[String], esperar: bool) -> Result<(), String> {
+fn ejecutar(nombre: &str, destino: &Path, extra: &[String], esperar: bool, oculto: bool) -> Result<(), String> {
     let instalados = destino.join("interno");
     let al_dia = version_instalada(destino).is_some_and(|v| {
         let (suya, mia) = (numeros(&v), numeros(&version_incluida()));
@@ -93,14 +94,43 @@ fn ejecutar(nombre: &str, destino: &Path, extra: &[String], esperar: bool) -> Re
         orden.arg("-App").arg(yo);
     }
     orden.args(extra);
+    if oculto {
+        orden.creation_flags(SIN_VENTANA);
+    }
     let mut hijo = orden.spawn().map_err(|e| format!("No pude abrir Windows PowerShell: {e}"))?;
     if esperar {
         // El propio guion explica en su ventana lo que pase.
-        let _ = hijo.wait();
+        let estado = hijo.wait();
         if let Some(t) = temporal {
             let _ = fs::remove_dir_all(t);
         }
+        if oculto && !estado.is_ok_and(|e| e.success()) {
+            return Err("No se pudo hacer el cambio.".into());
+        }
     }
+    Ok(())
+}
+
+/// ¿Está activada la actualización automática? Viene activada: solo se apaga si la persona lo pide.
+fn automatica_activada() -> bool {
+    let salida = Command::new("reg.exe")
+        .args(["query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DescargaRadianDIAN", "/v", "ActualizarSola"])
+        .creation_flags(SIN_VENTANA)
+        .output();
+    match salida {
+        Ok(s) => !String::from_utf8_lossy(&s.stdout).contains("0x0"),
+        Err(_) => true,
+    }
+}
+
+fn cambiar_automatica(destino: &Path) -> Result<(), String> {
+    let activa = automatica_activada();
+    ejecutar("Actualizar.ps1", destino, &["-Automatica".to_string(), if activa { "No" } else { "Si" }.to_string()], true, true)?;
+    ventana::informar(if activa {
+        "La actualización automática quedó desactivada.\n\nPara actualizar, abre este programa y pulsa Actualizar."
+    } else {
+        "La actualización automática quedó activada: cada día busca sola la versión nueva, sin ventanas."
+    });
     Ok(())
 }
 
@@ -149,13 +179,22 @@ fn main() {
             };
             opciones.push((INSTALAR, nueva));
             opciones.push((ABRIR, "Abrir la carpeta".into()));
+            opciones.push((
+                AUTOMATICA,
+                if automatica_activada() {
+                    "Actualización automática: activada\nPulsa para desactivarla".into()
+                } else {
+                    "Actualización automática: desactivada\nPulsa para activarla".into()
+                },
+            ));
             opciones.push((DESINSTALAR, "Desinstalar\nQuita la extensión de este equipo".into()));
         }
     }
     // Cada acción cierra el menú: al terminar PowerShell no vuelve a aparecer otra ventana.
     let resultado = match ventana::menu(&estado, &opciones) {
-        Ok(INSTALAR) => ejecutar("Instalar.ps1", &destino, &argumentos, true),
-        Ok(ACTUALIZAR) => ejecutar("Actualizar.ps1", &destino, &argumentos, true),
+        Ok(INSTALAR) => ejecutar("Instalar.ps1", &destino, &argumentos, true, false),
+        Ok(ACTUALIZAR) => ejecutar("Actualizar.ps1", &destino, &argumentos, true, false),
+        Ok(AUTOMATICA) => cambiar_automatica(&destino),
         // La carpeta que contiene 'extension', con ella marcada, lista para arrastrarla al navegador.
         Ok(ABRIR) => Command::new("explorer.exe")
             .raw_arg(format!("/select,\"{}\"", destino.join("extension").display()))
@@ -163,7 +202,7 @@ fn main() {
             .map(|_| ())
             .map_err(|e| e.to_string()),
         // Sin esperar, para que el desinstalador pueda borrar también este .exe.
-        Ok(DESINSTALAR) => ejecutar("Desinstalar.ps1", &destino, &argumentos, false),
+        Ok(DESINSTALAR) => ejecutar("Desinstalar.ps1", &destino, &argumentos, false, false),
         Ok(_) => Ok(()), // Esc o la X
         Err(motivo) => Err(motivo),
     };
